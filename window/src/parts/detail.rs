@@ -83,7 +83,7 @@ impl Detail {
 #[derive(Debug, Clone)]
 pub enum Msg {
     /// `show` answered for opening `seq`.
-    Shown(u64, Result<Shown, Reply>),
+    Shown(u64, Box<Result<Shown, Reply>>),
     /// The one-time code answered for opening `seq`.
     Otp(u64, Result<Revealed, Reply>),
     /// A second of the code's countdown.
@@ -141,7 +141,7 @@ pub fn open(d: &mut Detail, cx: &Cx, item: &Item) -> Task<Message> {
     let reveal_notes = item.kind != Kind::Login;
     let mut tasks = vec![Task::perform(
         async move { api.show(id, reveal_notes).await },
-        move |r| m(Msg::Shown(seq, r)),
+        move |r| m(Msg::Shown(seq, Box::new(r))),
     )];
     if item.has_otp {
         tasks.push(load_otp(cx, &item.id, seq));
@@ -246,11 +246,11 @@ pub fn update(d: &mut Detail, cx: &mut Cx, item: Option<&Item>, msg: Msg) -> Tas
             if !live(d, cx, seq) {
                 return Task::none();
             }
-            if let Ok(shown) = r {
-                if shown.item.id.as_str() == d.id.as_deref().unwrap_or("") {
-                    d.notes = shown.notes;
-                    d.full = shown.item.address;
-                }
+            if let Ok(shown) = *r
+                && shown.item.id.as_str() == d.id.as_deref().unwrap_or("")
+            {
+                d.notes = shown.notes;
+                d.full = shown.item.address;
             }
             Task::none()
         }

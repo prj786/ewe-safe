@@ -13,7 +13,7 @@
 use ewe::iced::widget::{Column, button as iced_button, column, container, row, rule, scrollable, space};
 use ewe::iced::widget::{Id, operation};
 use ewe::prelude::*;
-use ewe::theme::{Button as BtnClass, Container, Text as TextClass};
+use ewe::theme::{Button as BtnClass, Text as TextClass};
 use ewe::widget::{MenuAt, Placement, Variant, badge, button, icon_button, menu, menu_at, menu_item, search_field};
 use serde_json::Value;
 
@@ -706,8 +706,6 @@ pub fn view<'a>(
     ssh: &'a super::ssh::State,
     cx: &'a Cx,
 ) -> Element<'a, Message> {
-    let t = ewe::theme::tokens();
-    let s = t.size;
     let f = &cx.ui.filter;
     let base = base(cx);
     let shown = shown(cx);
