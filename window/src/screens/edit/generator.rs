@@ -191,7 +191,10 @@ fn switch_row<'a>(label: &'static str, on: bool, f: fn(bool) -> Msg) -> Element<
 
 /// The panel under the password field.
 pub fn view<'a>(g: &'a Gen) -> Element<'a, Message> {
-    let s = ewe::theme::tokens().size;
+    let t = ewe::theme::tokens();
+    let s = t.size;
+    // the 1 px edges are inside iced's boxes, outside CSS's
+    let edge = t.shape.border_1;
     let gm = |msg: Msg| super::m(super::Msg::Gen(msg));
     let head = row![
         md("Generate a password")
@@ -231,7 +234,7 @@ pub fn view<'a>(g: &'a Gen) -> Element<'a, Message> {
         .spacing(s.space_s)
         .align_y(Alignment::Center),
     )
-    .padding(s.space_s + s.space_xs)
+    .padding(s.space_s + s.space_xs + edge)
     .width(Length::Fill)
     .class(preview_look());
     let mut body = column![head, kind, preview].spacing(s.space_s + s.space_xs);
@@ -266,7 +269,7 @@ pub fn view<'a>(g: &'a Gen) -> Element<'a, Message> {
         .align_y(Alignment::Start),
     );
     let panel = container(body)
-        .padding(s.space_s + s.space_xs)
+        .padding(s.space_s + s.space_xs + edge)
         .width(Length::Fill)
         .class(panel_look());
     super::widgets::esc_within(panel, gm(Msg::Close)).into()

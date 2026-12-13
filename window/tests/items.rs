@@ -175,8 +175,11 @@ fn an_edit_loads_the_password_masked_and_sends_only_what_changed() {
     let mut run = Runner::new();
     let mut a = editing(&tap, &mut run, GITHUB);
     // a login's notes always come with show; its password with one reveal
+    // (both asked at once: in either order)
+    let mut calls = tap.calls();
+    calls.sort_by(|x, y| y.0.cmp(&x.0));
     assert_eq!(
-        tap.calls(),
+        calls,
         [
             ("show".into(), json!({"id": GITHUB})),
             ("reveal".into(), json!({"id": GITHUB, "field": "password"})),
@@ -403,10 +406,11 @@ fn the_generator_asks_the_daemon_and_use_moves_its_password_into_the_field() {
     run.send(&mut a, e(E::ToggleGen));
     run.settle(&mut a, STEP);
     use safe_window::screens::edit::generator::Msg as G;
-    run.send(&mut a, e(E::Gen(G::Symbols(false))));
-    run.send(&mut a, e(E::Gen(G::Length(8.0))));
-    run.send(&mut a, e(E::Gen(G::Way(Way::Words))));
-    run.settle(&mut a, STEP);
+    // one at a time: each roll is asked off the UI thread
+    for g in [G::Symbols(false), G::Length(8.0), G::Way(Way::Words)] {
+        run.send(&mut a, e(E::Gen(g)));
+        run.settle(&mut a, STEP);
+    }
     assert_eq!(
         tap.of("generate"),
         [
@@ -982,4 +986,58 @@ fn the_editor_adds_a_login_edits_its_password_and_reads_it_back_from_a_real_daem
     run.send(&mut p, cf(confirm::Msg::Submit));
     run.run(&mut p, SOON, |p| p.answer.is_some());
     assert_eq!(p.answer, Some(0));
+}
+
+#[test]
+fn an_ssh_key_edits_its_title_tags_and_notes_and_reveals_nothing() {
+    const KEY: &str = safe_window::demo::MOCK_SSH;
+    let tap = Tap::unlocked();
+    let mut run = Runner::new();
+    let mut a = started(&tap, &mut run);
+    run.send(&mut a, Message::Pick(Filter::kind(Kind::SshKey)));
+    run.send(&mut a, select(KEY));
+    run.settle(&mut a, STEP);
+    tap.take();
+    run.send(&mut a, detail(D::Edit));
+    run.settle(&mut a, STEP);
+    // its notes with show; no key, no passphrase revealed
+    assert_eq!(
+        tap.calls(),
+        [("show".into(), json!({"id": KEY, "reveal_notes": true}))]
+    );
+    assert_eq!(a.screens.edit.kind, Kind::SshKey);
+    tap.take();
+    run.send(&mut a, e(E::Title("GitHub key (laptop)".into())));
+    run.send(&mut a, e(E::TagText("git".into())));
+    run.send(&mut a, e(E::Save));
+    run.settle(&mut a, STEP);
+    assert_eq!(
+        tap.of("edit"),
+        [json!({"id": KEY, "title": "GitHub key (laptop)", "tag": ["git"]})]
+    );
+}
+
+#[test]
+fn the_generator_opens_by_itself_only_where_asked_and_a_late_save_frees_the_busy_verb() {
+    let tap = Tap::unlocked();
+    let mut run = Runner::new();
+    let mut a = started(&tap, &mut run);
+    // a scene's `gen=1` is for the next editor only
+    a.cx.ui.gen_open = true;
+    run.send(&mut a, Message::Key(KeyAct::New));
+    run.settle(&mut a, STEP);
+    assert!(a.screens.edit.pwgen.is_some() && !a.cx.ui.gen_open);
+    run.send(&mut a, e(E::Cancel));
+    run.send(&mut a, select(DISCORD));
+    run.send(&mut a, detail(D::Edit));
+    run.settle(&mut a, STEP);
+    assert!(a.screens.edit.pwgen.is_none());
+    // Save, then the editor goes before the answer: nothing stays busy
+    run.send(&mut a, e(E::Title("Discord 2".into())));
+    run.send(&mut a, e(E::Save));
+    assert_eq!(a.cx.busy, "edit");
+    run.send(&mut a, Message::Key(KeyAct::Escape));
+    run.settle(&mut a, STEP);
+    assert_eq!(a.cx.busy, "");
+    assert_eq!(tap.of("edit").len(), 1);
 }

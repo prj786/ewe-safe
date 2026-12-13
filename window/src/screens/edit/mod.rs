@@ -371,7 +371,9 @@ fn start(st: &mut State, cx: &mut Cx, e: Editing) -> Task<Message> {
         }
     }
     let mut tasks = Vec::new();
-    if (st.new && kind == Kind::Login) || std::mem::take(&mut cx.ui.gen_open) {
+    // `ui.genOpen` is for this editor only, whatever opens the generator
+    let asked = std::mem::take(&mut cx.ui.gen_open);
+    if (st.new && kind == Kind::Login) || asked {
         st.pwgen = Some(Gen::new(cx));
         tasks.push(roll(st, cx));
     }
@@ -637,14 +639,15 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
         Msg::Gen(g) => gen_update(st, cx, g),
         Msg::Save => save(st, cx),
         Msg::Saved(seq, named, r) => {
-            if seq != st.seq {
-                return Task::none();
-            }
-            st.saving = false;
             if matches!(cx.busy, "add" | "edit") {
                 cx.busy = "";
             }
             cx.take(&r);
+            if seq != st.seq {
+                // the editor went while it saved: the daemon's `changed` tells the rest
+                return Task::none();
+            }
+            st.saving = false;
             if !r.ok() {
                 st.error = r.message().unwrap_or("Couldn’t save.").to_string();
                 return Task::none();

@@ -99,7 +99,7 @@ fn chip_look() -> Container<'static> {
 
 /// A chosen value in a chips box (`.ewe-tag--removable`): its words, an
 /// optional glyph, and an `x` (an `.ewe-link`, `accent-text`) that removes it.
-fn chip<'a>(glyph: Option<&'static str>, words: String, remove: Message, name: String) -> Element<'a, Message> {
+fn chip<'a>(glyph: Option<&'static str>, words: String, remove: Message) -> Element<'a, Message> {
     let t = ewe::theme::tokens();
     let s = t.size;
     let edge = t.shape.border_1;
@@ -122,7 +122,6 @@ fn chip<'a>(glyph: Option<&'static str>, words: String, remove: Message, name: S
             .on_activate(remove)
             .radius(t.shape.border_2),
     );
-    let _ = name;
     container(r)
         .padding(Padding {
             top: 0.0,
@@ -372,9 +371,7 @@ fn login_fields<'a>(st: &'a State, cols: &mut Vec<Element<'a, Message>>) {
             chip(
                 None,
                 format::bare_url(u).to_string(),
-                m(Msg::RemoveUrl(u.to_string())),
-                format!("Remove {u}"),
-            )
+                m(Msg::RemoveUrl(u.to_string())))
         })
         .collect();
     kids.push(chip_input("Add a website", &st.url_text, Msg::UrlText, Msg::AddUrl));
@@ -387,9 +384,7 @@ fn login_fields<'a>(st: &'a State, cols: &mut Vec<Element<'a, Message>>) {
             chip(
                 Some("app-window"),
                 a.clone(),
-                m(Msg::RemoveApp(a.clone())),
-                format!("Remove {a}"),
-            )
+                m(Msg::RemoveApp(a.clone())))
         })
         .collect();
     let pick = iced_button(md("Pick a window…").class(TextClass::Muted))
@@ -518,7 +513,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     let mut kids: Vec<Element<'a, Message>> = st
         .tags
         .iter()
-        .map(|tg| chip(None, tg.clone(), m(Msg::RemoveTag(tg.clone())), format!("Remove {tg}")))
+        .map(|tg| chip(None, tg.clone(), m(Msg::RemoveTag(tg.clone()))))
         .collect();
     kids.push(chip_input("Add a tag", &st.tag_text, Msg::TagText, Msg::AddTag));
     cols.push(field(chips_box(kids)).label("Tags").optional(true).into());
