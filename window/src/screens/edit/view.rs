@@ -169,7 +169,9 @@ fn chips_box<'a>(kids: Vec<Element<'a, Message>>) -> Element<'a, Message> {
         .into()
 }
 
-/// A secret field: dots until its eye is pressed.
+/// A secret field: dots until its eye is pressed. While an edit still
+/// loads its secrets (`loading`) it takes no typing: what comes from the
+/// daemon goes into an untouched field.
 fn secret_field<'a>(
     placeholder: &'static str,
     value: &'a Secret,
@@ -177,11 +179,12 @@ fn secret_field<'a>(
     on: fn(Secret) -> Msg,
     toggle: Msg,
     names: (&'static str, &'static str),
+    loading: bool,
 ) -> ewe::widget::TextField<'a, Message> {
     text_field(placeholder, value.expose())
         .mono(true)
         .secure(!shown)
-        .on_input(move |v| m(on(Secret::new(v))))
+        .on_input_maybe((!loading).then_some(move |v| m(on(Secret::new(v)))))
         .on_submit(m(Msg::Save))
         .trailing_action(
             if shown { "eye-off" } else { "eye" },
@@ -244,6 +247,7 @@ fn card_fields<'a>(st: &'a State, cols: &mut Vec<Element<'a, Message>>) {
         Msg::Number,
         Msg::ToggleNumber,
         ("Show the number", "Hide the number"),
+        st.loading > 0,
     )
     .icon("credit-card");
     let mut c = column![head, number].spacing(s.space_xs);
@@ -267,11 +271,20 @@ fn card_fields<'a>(st: &'a State, cols: &mut Vec<Element<'a, Message>>) {
         Msg::Code,
         Msg::ToggleCode,
         ("Show the code", "Hide the code"),
+        st.loading > 0,
     )
     .label("Security code");
     cols.push(pair(expiry, code));
     let holder = plain("Name on card", "", &st.holder, Msg::Holder);
-    let pin = secret_field("", &st.pin, st.show_pin, Msg::Pin, Msg::TogglePin, ("Show the PIN", "Hide the PIN"))
+    let pin = secret_field(
+        "",
+        &st.pin,
+        st.show_pin,
+        Msg::Pin,
+        Msg::TogglePin,
+        ("Show the PIN", "Hide the PIN"),
+        st.loading > 0,
+    )
         .label("PIN")
         .optional(true);
     cols.push(pair(holder, pin));
@@ -344,6 +357,7 @@ fn login_fields<'a>(st: &'a State, cols: &mut Vec<Element<'a, Message>>) {
         Msg::Password,
         Msg::TogglePassword,
         ("Show password", "Hide password"),
+        st.loading > 0,
     )
     .label("Password")
     .id(super::password_id());
@@ -553,7 +567,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     // Save and Cancel (`.safe-formfoot`)
     let save = button(if st.saving { "Saving…" } else { "Save" })
         .primary()
-        .on_press_maybe((!st.saving).then(|| m(Msg::Save)));
+        .on_press_maybe((!st.saving && st.loading == 0).then(|| m(Msg::Save)));
     let cancel = button("Cancel").variant(Variant::Ghost).on_press(m(Msg::Cancel));
     crate::parts::form::with_foot(body, vec![cancel.into(), save.into()], max)
 }

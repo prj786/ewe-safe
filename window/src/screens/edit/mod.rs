@@ -97,6 +97,19 @@ impl std::fmt::Debug for NotesEdit {
 
 /// A card's secrets as the editor opened with them (what an edit compares
 /// against): the number's digits, the code, the PIN; the brand chosen.
+/// The fields the person changed since the editor opened.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Touched {
+    pub password: bool,
+    pub number: bool,
+    pub code: bool,
+    pub pin: bool,
+    pub brand: bool,
+    pub notes: bool,
+    /// An address's parts, as [`PARTS`].
+    pub addr: [bool; 10],
+}
+
 #[derive(Debug, Default)]
 pub struct WasCard {
     pub number: Secret,
@@ -151,8 +164,12 @@ pub struct State {
     /// An address: the parts, as [`PARTS`].
     pub addr: [String; 10],
     pub was_addr: [String; 10],
-    /// Answers the opening still waits for (`show`, the reveals).
+    /// Answers the opening still waits for (`show`, the reveals): the
+    /// secret fields and Save wait for them too.
     pub loading: u8,
+    /// What the person changed since the editor opened: a late `show` or
+    /// `reveal` never writes over it.
+    pub touched: Touched,
     /// Every generator roll's number.
     pub rolls: u64,
     /// The picker's ask: a late list for a closed picker lands nowhere.
@@ -452,15 +469,21 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             }
             st.loading = st.loading.saturating_sub(1);
             if let Ok(shown) = *r {
-                st.notes = Notes::of(&shown.notes);
+                // what the item holds is what Save compares with; what the
+                // person typed meanwhile stays in the form
+                if !st.touched.notes {
+                    st.notes = Notes::of(&shown.notes);
+                }
                 st.was_notes = shown.notes;
                 if st.kind == Kind::Address
                     && let Some(a) = shown.item.address
                 {
                     for (n, k) in PARTS.iter().enumerate() {
-                        st.addr[n] = a.part(k).to_string();
+                        st.was_addr[n] = a.part(k).to_string();
+                        if !st.touched.addr[n] {
+                            st.addr[n] = st.was_addr[n].clone();
+                        }
                     }
-                    st.was_addr = st.addr.clone();
                 }
             }
             Task::none()
@@ -473,10 +496,16 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             let Ok(rv) = r else {
                 return Task::none();
             };
+            // the item's value is what Save compares with; it goes into the
+            // field only while the person hasn't typed there (a late answer
+            // never writes over what they typed)
+            let t = st.touched;
             match field.as_str() {
                 "password" => {
                     st.was_password = rv.value.clone();
-                    st.password = rv.value;
+                    if !t.password {
+                        st.password = rv.value;
+                    }
                 }
                 "number" => {
                     let d = digits_of(rv.value.expose());
@@ -487,18 +516,27 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
                         .map(|c| c.brand.clone())
                         .unwrap_or_default();
                     // a brand that isn't the number's own was chosen: keep it chosen
-                    st.brand = chosen_brand(&had, &d);
-                    st.was_card.brand = st.brand.clone();
-                    st.number = grouped(&d, &st.brand);
+                    let brand = chosen_brand(&had, &d);
+                    st.was_card.brand = brand.clone();
                     st.was_card.number = Secret::new(d.to_string());
+                    if !t.number && !t.brand {
+                        st.brand = brand;
+                    }
+                    if !t.number {
+                        st.number = grouped(&d, &st.brand);
+                    }
                 }
                 "security_code" => {
                     st.was_card.code = rv.value.clone();
-                    st.code = rv.value;
+                    if !t.code {
+                        st.code = rv.value;
+                    }
                 }
                 "pin" => {
                     st.was_card.pin = rv.value.clone();
-                    st.pin = rv.value;
+                    if !t.pin {
+                        st.pin = rv.value;
+                    }
                 }
                 _ => {}
             }
@@ -513,6 +551,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             Task::none()
         }
         Msg::Password(p) => {
+            st.touched.password = true;
             st.password = p;
             Task::none()
         }
@@ -521,6 +560,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             Task::none()
         }
         Msg::Number(n) => {
+            st.touched.number = true;
             st.number = grouped(n.expose(), &st.brand);
             Task::none()
         }
@@ -533,6 +573,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             Task::none()
         }
         Msg::Code(c) => {
+            st.touched.code = true;
             st.code = c;
             Task::none()
         }
@@ -545,6 +586,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             Task::none()
         }
         Msg::Pin(p) => {
+            st.touched.pin = true;
             st.pin = p;
             Task::none()
         }
@@ -553,10 +595,14 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             Task::none()
         }
         Msg::Brand(b) => {
+            st.touched.brand = true;
             st.brand = b;
             Task::none()
         }
         Msg::Part(n, v) => {
+            if let Some(t) = st.touched.addr.get_mut(n) {
+                *t = true;
+            }
             if let Some(p) = st.addr.get_mut(n) {
                 *p = v;
             }
@@ -626,6 +672,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             Task::none()
         }
         Msg::Notes(NotesEdit(a)) => {
+            st.touched.notes |= a.is_edit();
             st.notes.0.perform(a);
             Task::none()
         }
@@ -753,6 +800,7 @@ fn gen_update(st: &mut State, cx: &mut Cx, msg: generator::Msg) -> Task<Message>
             if !g.value.is_empty() {
                 // moved into the field: the generator keeps no copy
                 st.password = std::mem::take(&mut g.value);
+                st.touched.password = true;
                 st.show_pw = true;
             }
             st.pwgen = None;
@@ -770,7 +818,8 @@ fn gen_update(st: &mut State, cx: &mut Cx, msg: generator::Msg) -> Task<Message>
 /// Save (ItemEdit.svelte `save`): a new item's every field, or an edit's
 /// changes only; each secret that goes is moved into the one request.
 fn save(st: &mut State, cx: &mut Cx) -> Task<Message> {
-    if st.saving || st.open.is_none() {
+    // an edit saves once it has what it compares with (`show`, the reveals)
+    if st.saving || st.open.is_none() || st.loading > 0 {
         return Task::none();
     }
     if !st.url_text.trim().is_empty() {

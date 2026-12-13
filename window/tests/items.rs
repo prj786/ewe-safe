@@ -502,6 +502,91 @@ fn a_late_generate_or_reveal_lands_nowhere() {
 }
 
 #[test]
+fn a_late_reveal_never_writes_over_what_was_typed_and_save_waits_for_it() {
+    use safe_window::back::Revealed;
+    let tap = Tap::unlocked();
+    let mut run = Runner::new();
+    let mut a = started(&tap, &mut run);
+    run.send(&mut a, select(GITHUB));
+    run.settle(&mut a, STEP);
+    // the daemon is slow to reveal: the editor opens with its password out
+    tap.hang("reveal");
+    run.send(&mut a, detail(D::Edit));
+    run.settle(&mut a, STEP);
+    let seq = a.screens.edit.seq;
+    assert!(a.screens.edit.loading > 0);
+    // Save waits for what it compares with: nothing is sent
+    tap.take();
+    run.send(&mut a, e(E::Save));
+    run.settle(&mut a, STEP);
+    assert!(tap.of("edit").is_empty() && !a.screens.edit.saving);
+    // the person types a new password (the generator's Use, a queued key)
+    run.send(&mut a, e(E::Password(Secret::new(NEW_PW.into()))));
+    // the old one comes late: it is what Save compares with, not the field
+    run.send(
+        &mut a,
+        e(E::Revealed(
+            seq,
+            "password".into(),
+            Ok(Revealed {
+                value: Secret::new(GITHUB_PW.into()),
+                expires_in: None,
+            }),
+        )),
+    );
+    assert_eq!(a.screens.edit.password.expose(), NEW_PW);
+    assert_eq!(a.screens.edit.was_password.expose(), GITHUB_PW);
+    // the last of the opening's answers in: Save sends what was typed
+    tap.unhang("reveal");
+    a.screens.edit.loading = 0;
+    run.send(&mut a, e(E::Save));
+    run.settle(&mut a, STEP);
+    let edits = tap.of("edit");
+    assert_eq!(edits.len(), 1, "{edits:?}");
+    assert_eq!(edits[0]["password_value"], NEW_PW);
+    assert_eq!(tap.holding(NEW_PW).len(), 1);
+    assert!(tap.holding(GITHUB_PW).is_empty());
+    assert_quiet(&a, &run, &[NEW_PW, GITHUB_PW]);
+}
+
+#[test]
+fn while_an_edit_loads_its_secret_fields_take_no_typing() {
+    let tap = Tap::unlocked();
+    let mut run = Runner::new();
+    let mut a = started(&tap, &mut run);
+    run.send(&mut a, select(GITHUB));
+    run.settle(&mut a, STEP);
+    tap.hang("reveal");
+    run.send(&mut a, detail(D::Edit));
+    run.settle(&mut a, STEP);
+    assert!(a.screens.edit.loading > 0);
+    // a click on the field and a key: nothing typed while it loads
+    let typed = |a: safe_window::Safe| {
+        let w = safe_window::Window(a);
+        let core =
+            ewe::test::core_sized::<safe_window::Window>(ewe::iced::Size::new(1040.0, 680.0));
+        let mut ui = ewe::test::dark().app(&w, &core);
+        let _ = ui.raw().click(safe_window::screens::edit::password_id());
+        ui.type_text("x");
+        let got = ui.messages();
+        let typed = got
+            .iter()
+            .any(|m| matches!(m, Message::Screen(ScreenMsg::Edit(E::Password(_)))));
+        (w.0, typed)
+    };
+    let (mut a, t) = typed(a);
+    assert!(!t, "typed into a loading field");
+    // once the reveal is in, the same click and key type
+    tap.unhang("reveal");
+    run.send(&mut a, Message::Key(KeyAct::Escape));
+    run.send(&mut a, detail(D::Edit));
+    run.settle(&mut a, STEP);
+    assert_eq!(a.screens.edit.loading, 0);
+    let (_, t) = typed(a);
+    assert!(t, "the loaded field took no typing");
+}
+
+#[test]
 fn a_lock_wipes_the_editor_and_its_secrets() {
     let tap = Tap::unlocked();
     let mut run = Runner::new();
