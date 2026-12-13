@@ -55,7 +55,14 @@ pub struct State {
     /// asked for it — a belt to `unlock::follow`'s braces (it focuses only
     /// in `--unlock`).
     pub saw_status: bool,
+    /// Allow takes a press: [`ARM`] after the question first showed (a
+    /// press meant for whatever was under the pointer when the prompt
+    /// appeared is no Allow — polkit agents do the same).
+    pub armed: bool,
 }
+
+/// How long Allow waits after the question shows before it takes a press.
+pub const ARM: Duration = Duration::from_millis(500); // ewe-lint: allow(raw-duration)
 
 impl Default for State {
     fn default() -> Self {
@@ -64,6 +71,7 @@ impl Default for State {
             shown: Cell::new(false),
             focused: false,
             saw_status: false,
+            armed: false,
         }
     }
 }
@@ -77,6 +85,8 @@ pub enum Msg {
     /// Give Deny the focus (after anything else that asked for it in the
     /// same round).
     FocusDeny,
+    /// [`ARM`] went by since the question showed: Allow takes a press.
+    Arm,
 }
 
 fn m(msg: Msg) -> Message {
@@ -176,6 +186,10 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
         }
         Msg::Deny => Task::done(Message::Quit(1)),
         Msg::FocusDeny => ewe::focus::to(deny_id()),
+        Msg::Arm => {
+            st.armed = true;
+            Task::none()
+        }
     }
 }
 
@@ -200,10 +214,16 @@ pub fn follow(st: &mut State, cx: &mut Cx, on: Showing) -> Task<Message> {
     let status = cx.status.is_some() && !st.saw_status;
     st.focused = true;
     st.saw_status |= cx.status.is_some();
-    if first || status {
+    let focus = if first || status {
         crate::app::after(Duration::from_millis(1), m(Msg::FocusDeny)) // ewe-lint: allow(raw-duration)
     } else {
         Task::none()
+    };
+    if first {
+        // Allow takes a press only a moment after the question showed
+        Task::batch([focus, crate::app::after(ARM, m(Msg::Arm))])
+    } else {
+        focus
     }
 }
 
@@ -324,11 +344,11 @@ pub fn view<'a>(st: &'a State, _cx: &'a Cx, a: &'a Approve) -> Element<'a, Messa
         .id(deny_id())
         .autofocus(true)
         .on_press(m(Msg::Deny));
-    // the one way to a yes
+    // the one way to a yes, once the question has shown for a moment
     let allow = button("Allow")
         .icon("check")
         .primary()
-        .on_press(Message::Allow);
+        .on_press_maybe(st.armed.then_some(Message::Allow));
     let body = column![head, row![deny, allow].spacing(s.space_s)]
         .spacing(s.space_s)
         .width(Length::Fill);

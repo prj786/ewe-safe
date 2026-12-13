@@ -78,12 +78,50 @@ fn question() -> Approve {
     }
 }
 
+/// The `--approve` prompt, its Allow armed (the question showed a moment ago).
 fn approving(tap: &std::sync::Arc<Tap>, run: &mut Runner) -> safe_window::Safe {
+    let mut a = unarmed(tap, run);
+    run.send(
+        &mut a,
+        Message::Screen(ScreenMsg::Approve(approve::Msg::Arm)),
+    );
+    a
+}
+
+/// The `--approve` prompt as it appears: Allow takes no press yet.
+fn unarmed(tap: &std::sync::Arc<Tap>, run: &mut Runner) -> safe_window::Safe {
     let launch = Launch {
         approve: Some(question()),
         ..Launch::default()
     };
     started_with(tap, run, launch)
+}
+
+#[test]
+fn allow_takes_no_press_until_the_question_has_shown_a_moment() {
+    let tap = Tap::unlocked();
+    let mut run = Runner::new();
+    let mut a = unarmed(&tap, &mut run);
+    // a press that lands as the prompt appears is no Allow
+    run.send(&mut a, Message::Allow);
+    assert_eq!(a.answer, None);
+    assert_eq!(outcome(&a), (1, None));
+    // nor the button: it is not live yet (Tab to it, Enter)
+    let p = safe_window::Prompt(a);
+    let core = ewe::test::core_sized::<safe_window::Prompt>(ewe::iced::Size::new(560.0, 200.0));
+    let mut ui = ewe::test::dark().app(&p, &core);
+    ui.tab();
+    ui.press(ewe::test::Named::Enter);
+    assert!(!ui.messages().iter().any(|m| matches!(m, Message::Allow)));
+    // the question showed: half a second later Allow is live
+    let mut a = p.0;
+    a.screens.approve.shown.set(true);
+    run.send(&mut a, Message::Painted);
+    run.run(&mut a, approve::ARM / 2, |a| a.screens.approve.armed);
+    assert!(!a.screens.approve.armed, "armed before {:?}", approve::ARM);
+    assert!(run.run(&mut a, approve::ARM * 2, |a| a.screens.approve.armed));
+    run.send(&mut a, Message::Allow);
+    assert_eq!(outcome(&a), (0, Some("allow")));
 }
 
 fn outcome(a: &safe_window::Safe) -> (i32, Option<&'static str>) {

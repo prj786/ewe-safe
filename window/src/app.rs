@@ -355,7 +355,8 @@ impl Safe {
                 ewe::iced::exit()
             }
             Message::Allow => {
-                if !matches!(self.mode, Mode::Approve(_)) {
+                // `--approve` only, and only once Allow takes a press
+                if !matches!(self.mode, Mode::Approve(_)) || !self.screens.approve.armed {
                     return Task::none();
                 }
                 self.allowed = true;
