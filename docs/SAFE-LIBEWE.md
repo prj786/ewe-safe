@@ -682,6 +682,41 @@ it text anti-aliasing; the surfaces, positions and sizes line up to the pixel at
   the list stays 304 px, as the reference shots show (the inventory's "list column narrower" is
   the CSS, not what was drawn).
 
+Phase 2, **the setup slice** (Setup + the Emergency Kit, Import, Settings — `safe/setup`), from its
+74 scenes shot in both themes beside 0.5.3 (`side.py`):
+
+**Intended**
+- **Printing the Emergency Kit** (0.5.3: WebKit's print of the page; libewe has none): the kit is
+  written as a one-page A4 **PDF** (text and two rules, the standard Helvetica and Courier — not
+  the page's Geist look, no tile; `screens/setup/kit.rs::pdf`) into a file of its own in
+  `$XDG_RUNTIME_DIR` (the person's tmpfs, 0700), created **0600 and exclusive**, rewound and
+  **unlinked at once**, and its open descriptor goes to the XDG desktop portal's **Print**
+  (`org.freedesktop.portal.Print.Print`, the GTK backend's print dialog; `zbus`, already in the
+  tree through libewe). Nothing of it stays on disk while the dialog is open; the portal holds its
+  own descriptor. The kit holds **no secret** (the master password is a blank line written by
+  hand), but the server, the user name, the display name and the file's location are personal,
+  so the file is private all the same. Only the session's window prints: the demo, a stand-in
+  and a sandboxed daemon never reach the portal (tested). A portal that can't be asked says
+  "ewe Safe couldn’t open the print dialog." (0.5.3 had no failure to show).
+- **The master password fields**: Enter in either of Setup's fields while the two differ says "The
+  two passwords are not the same." (0.5.3's own sentence, unreachable there: a disabled default
+  button blocked Enter). "Type it again" is compared in place, with no copy into a plain string.
+- **Login unlock and Change…**: the login password (and the master password, while locked) and the
+  new master password leave their fields the moment they are submitted (0.5.3 kept the login
+  password in the dialog until the daemon answered); a second submit while one is in flight does
+  nothing; the safe locking or the page going wipes a dialog's fields and closes it.
+- **The file picker** is libewe's portal dialog with a filter per kind (`*.kdbx`, `*.1pux`,
+  `*.csv`; 0.5.3's tauri-plugin-dialog went to the same portal).
+
+**Accepted (the toolkit)**
+- The Emergency Kit's dialog is an overlay of its own (libewe's dialog always draws a title; 0.5.3's
+  had only an aria label) that takes Esc before the page does; its Print… shows its focus ring at
+  once (autofocus).
+- The page scrollbars (Settings, Import) show while the page overflows; the Import report's
+  `Import N items` is scrolled into view with its focus ring when the dry run answers.
+- A choice card's line wraps a word earlier beside a badge (cosmic-text's wider advance).
+
+
 ## Gotchas
 
 - *(phase 0, the shots)* The page has no `?still` switch (Settings' dev-mock had one): the shooter
@@ -725,6 +760,22 @@ Phase 1 (the foundation):
 - **Focus rings** show at once on programmatic focus (the unlock field, a dialog's first button);
   WebKit's headless window showed none. Same as the Settings port.
 
+Phase 2, the setup slice:
+- **A scrollable's content can't be centred in it** (again): Setup's Welcome and Open are short,
+  so they sit in a plain centred container; the other steps scroll from the top.
+- **A scene that scrolls to a section** (`__shot.scrollTo('.safe-section', …)`): an `Operation`
+  finds the section's container (by id, on its own box — not the `space-md` above it, a CSS
+  margin) and the page's scrollable (`content_bounds`), then `scroll_to` the difference
+  (`screens/setup/look.rs::scroll_to_section`). Scene steps wait for the mount's answers first
+  (0.4–0.7 s after `Shot`; shoot with `SHOT_WAIT=4`).
+- **The demo's tools answer the same for every scene** (`Demo::tool_answer`): `setup-place-signedout`
+  replays the mount's "not signed in" in its scene; the keyring's mode, which a repair changes, sits
+  in the demo's `[safe]` as `_demo_keyring` (only the demo's `cx.settings` ever holds it).
+- **`ewe-conf set` is tested through the window's own tool runner** in a child test process
+  (`EWE_REPO` naming a fake Python `ewe-conf` that writes its argv): the environment is that
+  process's own.
+
+
 ## libewe asks (phase 1)
 
 Built app-side for now (libewe stays at `0fa4886`):
@@ -735,7 +786,10 @@ Built app-side for now (libewe stays at `0fa4886`):
    app's secret, would close the last copies of a typed password.
 2. **Text that borrows**: `ellipsis`/`typeset` take owned strings, so a shown secret is copied
    into an unwiped `String` each frame; a `Cow<'a, str>` borrowed from the `Secret` avoids it.
-3. **Print** (the Emergency Kit, the setup slice) — libewe has none.
+3. **Print** (the Emergency Kit, the setup slice) — libewe has none. Built app-side
+   (`screens/setup/kit.rs`): a one-page text PDF and the portal's `Print` with a descriptor of an
+   unlinked 0600 file. A libewe `print` (a view to PDF, or the portal task taking a file) would
+   take both.
 4. **side_nav**: an app tile as the brand (not the sheep), mono counts beside labels, headed groups
    and an indented tree (tags, folders), state lines at the foot — Safe and Settings each built
    their own rail (`parts/rail.rs`).
@@ -748,6 +802,13 @@ Built app-side for now (libewe stays at `0fa4886`):
 8. **The app runtime**: one binary runs two `App` types (the window and the prompts) fine; a
    documented way for a prompt app to end with an exit code (and a line on stdout) would replace
    the statics `main` reads (`app::EXIT_CODE`, `ALLOWED`).
+9. **A choice card** with a trailing badge and a disabled look (`.ewe-choice`; `wizard_choice` has
+   neither) — `screens/setup/look.rs::Choice`.
+10. **A dialog without a title** (the Emergency Kit: an aria label only) and a primary action with
+    an icon (Print…) — the kit's own overlay, with an Esc catcher (`look::esc_layer`).
+11. **A field label with its own note** ("Empty = every vault": `optional` only says "Optional").
+12. **Scroll a widget into the top of its scrollable** (`look::scroll_to_section`).
+
 
 ## Status
 

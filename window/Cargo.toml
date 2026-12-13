@@ -36,6 +36,10 @@ serde_json = "1"
 jiff = "1"
 # a secret is wiped when the window drops it (src/secret.rs)
 zeroize = "1"
+# the Emergency Kit goes to the XDG desktop portal's Print interface with an
+# open file descriptor (src/screens/setup/kit.rs); already in the tree through
+# libewe (ewe-desktop's portals), no new crate
+zbus = "5"
 # the daemon's calls are blocking: they run on tokio's blocking pool (iced
 # runs tasks on tokio already)
 tokio = { version = "1", features = ["rt", "sync", "time"] }
