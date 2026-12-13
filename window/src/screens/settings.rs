@@ -33,9 +33,10 @@ use crate::back::Reply;
 use crate::cx::{Cx, View};
 use crate::demo::Demo;
 use crate::format;
-use crate::parts::kit::{self as pkit, sm, xs};
-use crate::screens::setup::kit;
-use crate::screens::setup::look::{self, same};
+use crate::parts::kit::{self, sm, xs};
+use crate::parts::layer;
+use crate::screens::setup::emergency;
+use crate::secret::same;
 use crate::screens::{Layers, ScreenMsg, Showing};
 use crate::secret::Secret;
 
@@ -506,7 +507,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             cx.ui.kit = on;
             Task::none()
         }
-        Msg::Print => kit::print(cx, kit::facts(cx, &st.cloud), |ok| m(Msg::Printed(ok))),
+        Msg::Print => emergency::print(cx, emergency::facts(cx, &st.cloud), |ok| m(Msg::Printed(ok))),
         Msg::Printed(ok) => {
             if !ok {
                 cx.say("ewe Safe couldn’t open the print dialog.", "circle-alert", None);
@@ -521,7 +522,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             st.scrolled = y > 0.0;
             Task::none()
         }
-        Msg::ScrollTo(name) => look::scroll_to_section(page_id(), section_id(name)),
+        Msg::ScrollTo(name) => layer::scroll_to_section(page_id(), section_id(name)),
         Msg::ScrollEnd => ewe::iced::widget::operation::snap_to_end(page_id()),
         Msg::Tick | Msg::Nothing => Task::none(),
     }
@@ -612,7 +613,7 @@ fn kit_dialog<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     .spacing(s.space_s)
     .align_y(Alignment::Center);
     let card = container(
-        column![kit::paper(kit::facts(cx, &st.cloud)), foot]
+        column![emergency::paper(emergency::facts(cx, &st.cloud)), foot]
             .spacing(s.space_md)
             .width(Length::Fill),
     )
@@ -623,7 +624,7 @@ fn kit_dialog<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
         .center(Length::Fill)
         .padding(s.space_lg)
         .class(Container::Scrim);
-    look::esc_layer(scrim.into(), m(Msg::Kit(false)))
+    layer::esc_layer(scrim, m(Msg::Kit(false)))
 }
 
 /// The dialogs over the page: Change the master password, Unlock with my
@@ -649,7 +650,7 @@ pub fn layers<'a>(st: &'a State, cx: &'a Cx) -> Layers<'a> {
                 m(Msg::PwSubmit),
             ));
         if !p.a.is_empty() {
-            d = d.push(look::strength(&p.a));
+            d = d.push(kit::strength(&p.a));
         }
         d = d.push(secret_field(
             &p.b,
@@ -661,7 +662,7 @@ pub fn layers<'a>(st: &'a State, cx: &'a Cx) -> Layers<'a> {
             m(Msg::PwSubmit),
         ));
         if !p.error.is_empty() {
-            d = d.push(look::error_line(p.error.clone()));
+            d = d.push(kit::error_line(p.error.clone()));
         }
         l.dialog = Some(
             d.secondary_action("Cancel", m(Msg::PwClose))
@@ -700,7 +701,7 @@ pub fn layers<'a>(st: &'a State, cx: &'a Cx) -> Layers<'a> {
             ));
         }
         if !lg.error.is_empty() {
-            d = d.push(look::error_line(lg.error.clone()));
+            d = d.push(kit::error_line(lg.error.clone()));
         }
         l.dialog = Some(
             d.secondary_action("Cancel", m(Msg::LoginClose))
@@ -743,7 +744,7 @@ pub fn layers<'a>(st: &'a State, cx: &'a Cx) -> Layers<'a> {
         let mut d = dialog(title).description(desc).icon("credit-card");
         if !c.skipped.is_empty() {
             d = d.push(
-                pkit::md(format!(
+                kit::md(format!(
                     "Left as notes: {}.",
                     c.skipped
                         .iter()
@@ -873,18 +874,19 @@ fn keyring<'a>(st: &'a State, cx: &'a Cx, kr: &'a Value) -> Vec<Element<'a, Mess
     } else {
         "It opens with your login password when you sign in."
     };
-    let mut parts: Vec<Element<'a, Message>> = vec![look::section(
+    let mut parts: Vec<Element<'a, Message>> = vec![kit::section(
         "Keyring",
         "Apps keep their passwords here, like ewe Sync’s account. They stay on this computer.",
+        vec![],
         false,
         Some(section_id("keyring")),
     )];
     if needs {
-        parts.push(look::alert(
+        parts.push(kit::alert(
             Tone::Warning,
             "triangle-alert",
             "The keyring asks for a password at every start",
-            vec![look::alert_line(
+            vec![kit::alert_desc(
                 "The fix moves everything into your login keyring, which opens when you sign in. The keyring may ask for the old password one last time. The old keyring stays as a backup.",
             )],
             vec![
@@ -966,7 +968,7 @@ fn keyring<'a>(st: &'a State, cx: &'a Cx, kr: &'a Value) -> Vec<Element<'a, Mess
         );
     }
     parts.push(list(rows));
-    parts.push(look::muted("ewe Safe shows only names and dates here, never the passwords."));
+    parts.push(kit::caption("ewe Safe shows only names and dates here, never the passwords."));
     parts
 }
 
@@ -992,7 +994,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     } else {
         String::new()
     };
-    let mut parts: Vec<Element<'a, Message>> = vec![look::section("Place", "", true, None)];
+    let mut parts: Vec<Element<'a, Message>> = vec![kit::section("Place", "", vec![], true, None)];
     let mut place_rows: Vec<Element<'a, Message>> = vec![
         list_row(format::place_label(kind))
             .description(place_line)
@@ -1013,12 +1015,12 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
         place_rows.push(r.into());
     }
     parts.push(list(place_rows));
-    parts.push(look::muted(
+    parts.push(kit::caption(
         "ewe Safe saves and syncs by itself. ewe Sync shows the same state. Moving a safe to another place comes in a later version.",
     ));
 
     // Security
-    parts.push(look::section("Security", "", false, None));
+    parts.push(kit::section("Security", "", vec![], false, None));
     let lock_after = LockAfter(num(cx, "lock_after_minutes", 0));
     let clear_after = num(cx, "clipboard_clear_seconds", 30);
     let login = login_on(cx);
@@ -1095,9 +1097,10 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     parts.push(list(sec));
 
     // Cards and addresses
-    parts.push(look::section(
+    parts.push(kit::section(
         "Cards and addresses",
         "",
+        vec![],
         false,
         Some(section_id("cards")),
     ));
@@ -1140,7 +1143,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     }
 
     // Import and export
-    parts.push(look::section("Import and export", "", false, None));
+    parts.push(kit::section("Import and export", "", vec![], false, None));
     let danger = ewe::theme::color(t.color.danger);
     let muted = ewe::theme::color(t.color.text_muted);
     let later: Span<'a, ()> = span("Comes in a later version. ").font(ewe::font::SANS).color(muted);
@@ -1177,7 +1180,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     ]));
 
     // About
-    parts.push(look::section("About", "", false, None));
+    parts.push(kit::section("About", "", vec![], false, None));
     let v = cx.version();
     parts.push(list([list_row(if v.is_empty() {
         "ewe Safe".to_string()
@@ -1190,13 +1193,14 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     .into()]));
 
     column![
-        look::page_head(
+        kit::page_head(
             "Settings",
             "Where your safe lives, how it locks, and import and export.",
             None,
+            None,
             st.scrolled
         ),
-        look::page_body(parts, page_id(), |y| m(Msg::Scrolled(y)))
+        kit::page_body(parts, page_id(), |y| m(Msg::Scrolled(y)))
     ]
     .width(Length::Fill)
     .height(Length::Fill)
@@ -1206,12 +1210,11 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
 // ── scenes and the dev mock ─────────────────────────────────────────────
 
 /// A settings scene's steps (mock-shots.sh's).
-pub fn scene(_st: &mut State, cx: &mut Cx, scene: &str) -> Task<Message> {
+pub fn scene(_st: &mut State, _cx: &mut Cx, scene: &str) -> Task<Message> {
     let b = crate::demo::scene_base(scene);
     if !b.starts_with("settings") {
         return Task::none();
     }
-    cx.ui.go(View::Settings);
     let typed = |v: &str| Secret::new(v.into());
     let msgs: Vec<Message> = match b {
         "settings-cards" => vec![m(Msg::ScrollTo("cards"))],
@@ -1260,8 +1263,8 @@ pub fn scene(_st: &mut State, cx: &mut Cx, scene: &str) -> Task<Message> {
         _ => None,
     });
     Task::batch([
-        look::steps(Duration::from_millis(700), Duration::from_millis(250), msgs), // ewe-lint: allow(raw-duration)
-        scroll.map_or_else(Task::none, look::again),
+        crate::demo::steps(Duration::from_millis(700), Duration::from_millis(250), msgs), // ewe-lint: allow(raw-duration)
+        scroll.map_or_else(Task::none, crate::demo::again),
     ])
 }
 
@@ -1273,10 +1276,6 @@ fn ago(minutes: i64) -> String {
     let t = crate::demo::clock().timestamp() - jiff::SignedDuration::from_secs(minutes * 60);
     t.strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
 }
-
-/// The demo's keyring (`keyring=` in the dev mock): kept with the demo's
-/// `[safe]` under a key of its own, so a repair can change it.
-const KEYRING: &str = "_demo_keyring";
 
 /// The dev mock's answers to `passwd`, login unlock, `convert` and the
 /// keyring verbs (devmock.js).
@@ -1297,7 +1296,7 @@ pub fn demo(d: &Demo, verb: &str, a: &Value) -> Option<Value> {
     if st.sw.daemon_down {
         return None;
     }
-    let mode = st.settings[KEYRING].as_str().unwrap_or("fine").to_string();
+    let mode = st.keyring.clone();
     let broken = mode == "broken" || mode == "locked";
     Some(match verb {
         "passwd" => {
@@ -1380,7 +1379,7 @@ pub fn demo(d: &Demo, verb: &str, a: &Value) -> Option<Value> {
                 return Some(json!({"ok": true, "already": true, "fixed": true, "moved": 0, "replaced": 0,
                     "message": "The keyring is fine: “default” already is your login keyring."}));
             }
-            st.settings[KEYRING] = json!("fine");
+            st.keyring = "fine".into();
             json!({"ok": true, "fixed": true, "moved": 2, "replaced": 0, "duplicates": 1})
         }
     })
@@ -1412,7 +1411,7 @@ pub fn demo_scene(d: &mut Demo, scene: &str) {
             _ => None,
         };
         if let Some(k) = keyring {
-            st.settings[KEYRING] = json!(k);
+            st.keyring = k.into();
         }
     }
     match b {

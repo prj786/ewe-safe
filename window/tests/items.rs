@@ -524,6 +524,46 @@ fn a_lock_wipes_the_editor_and_its_secrets() {
 }
 
 #[test]
+fn esc_in_a_focused_field_closes_the_editor_as_0_5_3() {
+    use ewe::iced::keyboard::{Key, Modifiers, key::Named};
+    let tap = Tap::unlocked();
+    let mut run = Runner::new();
+    let mut a = editing(&tap, &mut run, GITHUB);
+    assert!(a.cx.ui.editing.is_some());
+    // a focused text field takes Esc (iced: captured); 0.5.3's window
+    // `keydown` closed the editor all the same: Esc is the editor's then
+    let esc = Key::Named(Named::Escape);
+    let got = a
+        .shortcuts()
+        .dispatch(&esc, Modifiers::empty(), true)
+        .cloned();
+    assert!(matches!(got, Some(Message::Key(KeyAct::Escape))), "{got:?}");
+    run.send(&mut a, Message::Key(KeyAct::Escape));
+    run.settle(&mut a, STEP);
+    assert!(a.cx.ui.editing.is_none() && a.screens.edit.password.is_empty());
+    // with no editor up, a field keeps its Esc (it only blurs)
+    let got = a
+        .shortcuts()
+        .dispatch(&esc, Modifiers::empty(), true)
+        .cloned();
+    assert!(got.is_none(), "{got:?}");
+}
+
+#[test]
+fn ctrl_n_makes_a_login_whatever_the_list_as_0_5_3() {
+    // Main.svelte's onkey: Ctrl+N is `newItem()` = a login (the New button
+    // is the one that follows the list's kind)
+    let tap = Tap::unlocked();
+    let mut run = Runner::new();
+    let mut a = started(&tap, &mut run);
+    run.send(&mut a, Message::Pick(Filter::kind(Kind::Card)));
+    run.send(&mut a, Message::Key(KeyAct::New));
+    run.settle(&mut a, STEP);
+    let e = a.cx.ui.editing.clone().expect("an editor");
+    assert!(e.new && e.kind == Kind::Login, "{e:?}");
+}
+
+#[test]
 fn the_picker_lists_the_open_windows_but_the_logins_own() {
     let tap = Tap::unlocked();
     let mut run = Runner::new();

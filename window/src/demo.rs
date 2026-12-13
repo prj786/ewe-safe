@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 
 use crate::app::{Message, Safe, after};
 use crate::back::{Api, Transport};
-use crate::cx::Filter;
+use crate::cx::{Filter, View};
 use crate::secret::Secret;
 
 const ITEMS: &str = include_str!("../demo/items.json");
@@ -77,6 +77,9 @@ pub struct Mock {
     pub items: Vec<Value>,
     pub deleted: Vec<Value>,
     pub settings: Value,
+    /// The login keyring (`keyring=` in the dev mock: fine, broken, locked,
+    /// none, safe); a repair makes a broken one fine.
+    pub keyring: String,
 }
 
 /// The demo back end (a [`Transport`]).
@@ -85,8 +88,9 @@ pub struct Demo {
     pub state: Mutex<Mock>,
     /// Verbs that never answer (a "…ing" state held for a shot).
     pub hung: Vec<String>,
-    /// What a screen's scene set for its own answers: `cmd:<verb>` answers
-    /// that verb.
+    /// What a scene set for its own answers: `cmd:<verb>` answers that
+    /// verb, `tool:<name>` that tool (`ewe-cloud status`, `ewe-remote
+    /// status` …), for every call.
     pub extra: std::collections::BTreeMap<String, Value>,
 }
 
@@ -253,6 +257,7 @@ impl Demo {
                 items,
                 deleted,
                 settings,
+                keyring: "fine".into(),
             }),
             hung: Vec::new(),
             extra: Default::default(),
@@ -622,8 +627,12 @@ impl Demo {
         }
     }
 
-    /// The dev mock's answers for the window's own tools.
+    /// The dev mock's answers for the window's own tools (a scene's own
+    /// first: `extra["tool:<name>"]`).
     pub fn tool_answer(&self, name: &str) -> Value {
+        if let Some(v) = self.extra.get(&format!("tool:{name}")) {
+            return v.clone();
+        }
         let st = self.state.lock().expect("the demo's state");
         match name {
             "settings_get" => json!({"ok": true, "settings": st.settings}),
@@ -760,7 +769,7 @@ pub fn scene_start(s: &mut Safe, scene: &str) -> Task<Message> {
                 "/usr/bin/ssh, started by /usr/bin/git".into()
             },
             system: !not_system,
-            host: if all || b == "prompt-approve-host" {
+            host: if all || b == "prompt-approve-host" || b == "prompt-approve-forwarded" {
                 "github.com".into()
             } else {
                 String::new()
@@ -794,8 +803,19 @@ pub fn scene_start(s: &mut Safe, scene: &str) -> Task<Message> {
         }
         "main-search" => ui.query = "git".into(),
         "main-search-empty" => ui.query = "zzqx".into(),
+        // SSH keys → New (the list of SSH keys, the form in the item column)
+        b if b.starts_with("ssh-key-new") && b != "ssh-key-new-sheet" => {
+            ui.pick(kind(Kind::SshKey))
+        }
+        "connect-pick-key" => ui.pick(kind(Kind::SshKey)),
+        // the page a scene opens on: its screen mounts with the first answers
+        b if b.starts_with("import") => ui.go(View::Import),
+        b if b.starts_with("settings") => ui.go(View::Settings),
+        b if crate::screens::ssh::demo::ours(b) => ui.go(View::Ssh),
         _ => {}
     }
+    // Setup's first step
+    ui.setup_step = crate::screens::setup::scene_step(&b).map(String::from);
     let select = match b.as_str() {
         "item-login"
         | "item-login-revealed"
@@ -814,6 +834,7 @@ pub fn scene_start(s: &mut Safe, scene: &str) -> Task<Message> {
             ui.pick(kind(Kind::SshKey));
             Some(MOCK_SSH.into())
         }
+        "connect-pick-key" => Some(MOCK_SSH.into()),
         "item-trash" => id_of("old forum"),
         _ => None,
     };
@@ -877,6 +898,26 @@ pub fn scene(s: &mut Safe, scene_name: &str) -> Task<Message> {
     let name = scene_name.to_string();
     tasks.push(s.screens.scene(&mut s.cx, &name));
     Task::batch(tasks)
+}
+
+/// A scene's steps, `gap` apart, after `wait`: what the reference shot
+/// clicked and typed, each answered before the next (the demo answers at
+/// once).
+pub fn steps(wait: Duration, gap: Duration, msgs: Vec<Message>) -> Task<Message> {
+    crate::screens::batch(
+        msgs.into_iter()
+            .enumerate()
+            .map(|(i, m)| after(wait + gap * i as u32, m)),
+    )
+}
+
+/// A scene's scroll (or focus) once more at 1.2, 2.2 and 3.2 s: a widget
+/// operation sent before the window's first layout reaches nothing (a slow
+/// start in a busy cage), and the same scroll again changes nothing.
+pub fn again(m: Message) -> Task<Message> {
+    let s = Duration::from_millis(1200); // ewe-lint: allow(raw-duration)
+    let gap = Duration::from_millis(1000); // ewe-lint: allow(raw-duration)
+    steps(s, gap, vec![m.clone(), m.clone(), m])
 }
 
 /// The demo has no event stream: after a change the daemon would send

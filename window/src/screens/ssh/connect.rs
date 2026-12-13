@@ -16,6 +16,8 @@ use ewe::widget::{StepState, Variant, button, checkbox, icon_button, select, ste
 use serde_json::Value;
 
 use crate::app::Message;
+use crate::parts::{kit, layer};
+use crate::parts::kit::Choice;
 use crate::back::{ConnectArgs, Item, Reply};
 use crate::cx::{Connect, Cx};
 use crate::format;
@@ -900,7 +902,7 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     let Some(sv) = sv else {
         // pick a service
         let from_key = c.from.key.as_ref().and_then(|k| keys.iter().find(|i| &i.id == k));
-        body.push(look::secondary(match from_key {
+        body.push(kit::secondary(match from_key {
             Some(i) => format!("Where do you want to use {}?", i.title),
             None => "Where do you want to connect? Pick a place.".to_string(),
         }));
@@ -910,7 +912,7 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             body.push(look::result(None, "", "Loading…"));
         }
         foot.push(look::foot_button("Cancel", Some(m(Msg::Close))));
-        return look::sheet("link", title, body, foot, m(Msg::Close));
+        return layer::sheet("link", title, body, foot, m(Msg::Close));
     };
     let name = s(sv, "name").to_string();
     let server = s(sv, "group") == "server";
@@ -943,17 +945,18 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
         1 => {
             let use_ = usable(cx, rsa);
             let mut col = Column::new().spacing(s_.space_s).width(Length::Fill);
-            col = col.push(look::choice(
-                c.way == "new",
-                "A new key (recommended)",
-                if rsa {
-                    format!("{name} takes only RSA keys, so ewe Safe makes an RSA key.")
-                } else {
-                    format!("One key just for {name}. ewe Safe makes it and keeps it.")
-                },
-                Some(m(Msg::Way("new".into()))),
-                false,
-            ));
+            col = col.push(
+                Choice::plain(
+                    "A new key (recommended)",
+                    if rsa {
+                        format!("{name} takes only RSA keys, so ewe Safe makes an RSA key.")
+                    } else {
+                        format!("One key just for {name}. ewe Safe makes it and keeps it.")
+                    },
+                )
+                .selected(c.way == "new")
+                .view(Some(m(Msg::Way("new".into())))),
+            );
             if c.way == "new" {
                 col = col.push(
                     text_field(name.clone(), c.title.as_str())
@@ -962,19 +965,21 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                         .on_submit(m(Msg::Next)),
                 );
             }
-            col = col.push(look::choice(
-                c.way == "mine",
-                "A key you have",
-                if !use_.is_empty() {
-                    "Use a key that is in ewe Safe already.".to_string()
-                } else if rsa {
-                    "You have no RSA key in ewe Safe yet.".to_string()
-                } else {
-                    "You have no SSH key in ewe Safe yet.".to_string()
-                },
-                (!use_.is_empty()).then(|| m(Msg::Way("mine".into()))),
-                false,
-            ));
+            col = col.push(
+                Choice::plain(
+                    "A key you have",
+                    if !use_.is_empty() {
+                        "Use a key that is in ewe Safe already."
+                    } else if rsa {
+                        "You have no RSA key in ewe Safe yet."
+                    } else {
+                        "You have no SSH key in ewe Safe yet."
+                    },
+                )
+                .selected(c.way == "mine")
+                .disabled(use_.is_empty())
+                .view(Some(m(Msg::Way("mine".into())))),
+            );
             if c.way == "mine" && !use_.is_empty() {
                 let opts: Vec<KeyOpt> = use_
                     .iter()
@@ -1051,7 +1056,7 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                 .filter_map(|x| x.as_str().map(String::from))
                 .collect();
             if server {
-                body.push(look::secondary(
+                body.push(kit::secondary(
                     "ewe Safe opens a terminal that puts your public key on the server. You need your password for the server once.",
                 ));
                 let locked = c.done.is_some();
@@ -1090,7 +1095,7 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                 if c.terminal {
                     body.push(look::note(
                         "circle-check",
-                        look::caption(
+                        kit::caption(
                             "A terminal opened. Type your password for the server there. When it says the key was added, come back and press Continue.",
                         ),
                     ));
@@ -1126,8 +1131,8 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                         u => u.to_string(),
                     };
                     let mut col = Column::new().spacing(s_.space_s).width(Length::Fill);
-                    col = col.push(look::label("When your VM is ready"));
-                    col = col.push(look::caption(
+                    col = col.push(kit::label("When your VM is ready"));
+                    col = col.push(kit::caption(
                         "Add its address, and ssh knows which key to use. You can do this later in Hosts too.",
                     ));
                     col = col.push(fields_row(
@@ -1166,7 +1171,7 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                     if c.sign_ask {
                         col = col.push(
                             column![
-                                look::label("Your Git email"),
+                                kit::label("Your Git email"),
                                 row![
                                     container(
                                         text_field("you@example.org", c.sign_email.as_str())
@@ -1178,7 +1183,7 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                                 ]
                                 .spacing(s_.space_s)
                                 .align_y(Alignment::Center),
-                                look::helper(format!(
+                                kit::caption(format!(
                                     "Git puts this email on your signed commits. Use the one {name} knows."
                                 ))
                             ]
@@ -1186,7 +1191,7 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                         );
                     }
                     if !c.sign_error.is_empty() {
-                        col = col.push(look::error_line(c.sign_error.clone()));
+                        col = col.push(kit::error_line(c.sign_error.clone()));
                     }
                     body.push(col.into());
                 }
@@ -1247,7 +1252,7 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                         let hint = s(d, "remote_hint");
                         if !hint.is_empty() {
                             let mut col = Column::new().spacing(s_.space_s).width(Length::Fill);
-                            col = col.push(look::label("In git, use addresses like this"));
+                            col = col.push(kit::label("In git, use addresses like this"));
                             col = col.push(look::pubkey(
                                 hint.to_string(),
                                 icon_button("copy", "Copy the address")
@@ -1259,7 +1264,7 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                             let alias = s(d, "alias");
                             let host = s(sv, "host");
                             if !alias.is_empty() && !host.is_empty() && alias != host {
-                                col = col.push(look::caption(format!(
+                                col = col.push(kit::caption(format!(
                                     "{alias} is your second {name} account. Use this name instead of {host}."
                                 )));
                             }
@@ -1285,7 +1290,7 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             foot.push(button("Done").primary().on_press(m(Msg::Close)).into());
         }
     }
-    look::sheet("link", title, body, foot, m(Msg::Close))
+    layer::sheet("link", title, body, foot, m(Msg::Close))
 }
 
 /// "Your public key · GitHub key", the key with Copy, the line under it.
@@ -1296,7 +1301,7 @@ fn key_block<'a>(c: &'a State, item: Option<&'a Item>, pubkey: String) -> Elemen
         None => "Your public key".to_string(),
     };
     column![
-        look::label(label),
+        kit::label(label),
         look::pubkey(
             pubkey,
             button(if c.copied { "Copied" } else { "Copy" })
@@ -1305,7 +1310,7 @@ fn key_block<'a>(c: &'a State, item: Option<&'a Item>, pubkey: String) -> Elemen
                 .on_press(m(Msg::Copy))
                 .into(),
         ),
-        look::caption("This part is safe to share. The private key stays in ewe Safe.")
+        kit::caption("This part is safe to share. The private key stays in ewe Safe.")
     ]
     .spacing(s_.space_s)
     .into()
@@ -1333,7 +1338,7 @@ fn test_alert<'a>(c: &'a State, test: &'a Value, name: &str, server: bool) -> El
     };
     let mut parts: Vec<Element<'a, Message>> = Vec::new();
     if ok && !connected && !changed {
-        parts.push(look::alert_desc(if server {
+        parts.push(kit::alert_desc(if server {
             "Did the terminal say the key was added? Then check again.".to_string()
         } else {
             format!("Did you add the key on the {name} page? Then check again.")
@@ -1365,7 +1370,7 @@ fn test_alert<'a>(c: &'a State, test: &'a Value, name: &str, server: bool) -> El
         .and_then(Value::as_str)
         .unwrap_or("The check didn’t run.")
         .to_string();
-    look::alert(tone, glyph, message, parts, Vec::new())
+    kit::alert(tone, glyph, message, parts, Vec::new())
 }
 
 /// The conflict and the error line under step 1 (or 2).
@@ -1386,7 +1391,7 @@ fn problems<'a>(c: &'a State, body: &mut Vec<Element<'a, Message>>) {
         };
         let busy = c.busy == "connect";
         let mut parts: Vec<Element<'a, Message>> = vec![
-            look::alert_desc(desc.to_string()),
+            kit::alert_desc(desc.to_string()),
             container(
                 row![
                     container(
@@ -1420,9 +1425,9 @@ fn problems<'a>(c: &'a State, body: &mut Vec<Element<'a, Message>>) {
             );
         }
         let _ = &mut parts;
-        body.push(look::alert(Tone::Warning, "triangle-alert", title, parts, actions));
+        body.push(kit::alert(Tone::Warning, "triangle-alert", title, parts, actions));
     }
     if !c.err.is_empty() {
-        body.push(look::error_line(c.err.clone()));
+        body.push(kit::error_line(c.err.clone()));
     }
 }

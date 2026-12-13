@@ -25,7 +25,7 @@ use crate::cx::Cx;
 use crate::demo::Demo;
 use crate::format;
 use crate::parts::kit::{self, xs};
-use crate::screens::{Layers, ScreenMsg, Showing};
+use crate::screens::{Layers, Prompt, ScreenMsg, Showing};
 use crate::secret::Secret;
 
 #[derive(Debug, Default)]
@@ -243,11 +243,13 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
     }
 }
 
-/// On screen (the window's lock, or the prompt): read `[safe]` and put the
-/// focus in the field, once per showing. Off screen: a half-typed password
-/// goes.
+/// On screen (the window's lock, or the `--unlock` prompt): read `[safe]`
+/// and put the focus in the field, once per showing. Off screen: a
+/// half-typed password goes. Only the `--unlock` prompt is this screen's: a
+/// focus asked for in `--confirm` or `--approve` would take theirs (iced's
+/// focus unfocuses every other control, even when the id isn't there).
 pub fn follow(st: &mut State, cx: &mut Cx, on: Showing) -> Task<Message> {
-    let prompt = on == Showing::Prompt;
+    let prompt = on == Showing::Prompt(Prompt::Unlock);
     let here = on == Showing::Unlock || (prompt && cx.status.is_some());
     if here && !st.mounted {
         st.mounted = true;
@@ -425,9 +427,13 @@ pub fn layers<'a>(st: &'a State, cx: &'a Cx) -> Layers<'a> {
     l
 }
 
-/// The compact window body (`.safe-compact`): the tile, the head, the field
-/// and Unlock, a line under them, the switcher.
-fn compact_shell<'a>(glyph: &'a str, body: Element<'a, Message>) -> Element<'a, Message> {
+/// `.safe-compact`, every prompt's window: the app tile with `glyph`
+/// beside the body, on `surface-raised` with a 1px `border-subtle` edge.
+/// The CSS centres the body in `space-md` padding and lets a body taller
+/// than that run out over it, as much above as below (`prompt-approve-all`):
+/// centring in the whole height with no padding is the same, and never
+/// squeezes the buttons.
+pub fn compact_shell<'a>(glyph: &'a str, body: Element<'a, Message>) -> Element<'a, Message> {
     let t = ewe::theme::tokens();
     let s = t.size;
     container(
@@ -435,7 +441,7 @@ fn compact_shell<'a>(glyph: &'a str, body: Element<'a, Message>) -> Element<'a, 
             .spacing(s.space_md)
             .align_y(Alignment::Center),
     )
-    .padding(Padding::from([s.space_md, s.space_lg]))
+    .padding(Padding::from([0.0, s.space_lg]))
     .center_y(Length::Fill)
     .width(Length::Fill)
     .class(Container::Custom(Box::new(|_| {

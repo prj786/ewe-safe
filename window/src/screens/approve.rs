@@ -23,10 +23,10 @@ use std::cell::Cell;
 use std::time::Duration;
 
 use ewe::iced::font::Weight;
-use ewe::iced::widget::{Id, column, container, row, span, text};
-use ewe::iced::{Background, Border, Pixels};
+use ewe::iced::widget::{Id, column, row, span, text};
+use ewe::iced::Pixels;
 use ewe::prelude::*;
-use ewe::theme::{Container, Text as TextClass};
+use ewe::theme::Text as TextClass;
 use ewe::widget::{button, rich_text};
 use serde_json::Value;
 
@@ -35,7 +35,7 @@ use crate::cx::Cx;
 use crate::demo::Demo;
 use crate::launch::Approve;
 use crate::parts::kit::{self, sans};
-use crate::screens::{Layers, ScreenMsg, Showing};
+use crate::screens::{Layers, Prompt, ScreenMsg, Showing};
 
 /// No answer in this many seconds is a Deny (the daemon kills the prompt
 /// then too: `PROMPT_WAIT`).
@@ -50,9 +50,10 @@ pub struct State {
     pub shown: Cell<bool>,
     /// Deny was given the focus once the question showed.
     pub focused: bool,
-    /// A `status` was seen: the moment another prompt screen could take the
-    /// focus (`unlock::follow` focuses its field in any compact prompt once
-    /// a status is in), so Deny takes it back.
+    /// A `status` was seen (none is asked in `--approve`; one that came
+    /// anyway): Deny takes the focus again after that round, whatever else
+    /// asked for it — a belt to `unlock::follow`'s braces (it focuses only
+    /// in `--unlock`).
     pub saw_status: bool,
 }
 
@@ -145,11 +146,10 @@ pub fn forget(_st: &mut State) {}
 
 /// Deny keeps the focus: it starts focused (`autofocus`), and whenever
 /// another screen could have taken it in this prompt — the question's first
-/// round, the first `status` in (the unlock screen focuses its field in any
-/// compact prompt once one is there) — Deny is focused again a moment later,
-/// after whatever asked in that round. Never otherwise: Tab to Allow stays.
+/// round, a first `status` — Deny is focused again a moment later, after
+/// whatever asked in that round. Never otherwise: Tab to Allow stays.
 pub fn follow(st: &mut State, cx: &mut Cx, on: Showing) -> Task<Message> {
-    if on != Showing::Prompt || !st.shown.get() {
+    if on != Showing::Prompt(Prompt::Approve) || !st.shown.get() {
         return Task::none();
     }
     let first = !st.focused;
@@ -274,43 +274,7 @@ pub fn view<'a>(st: &'a State, _cx: &'a Cx, a: &'a Approve) -> Element<'a, Messa
     let body = column![head, row![deny, allow].spacing(s.space_s)]
         .spacing(s.space_s)
         .width(Length::Fill);
-    compact_shell(body.into())
-}
-
-/// `.safe-compact`: the app tile (`terminal`) beside the body, on
-/// `surface-raised` with a 1px `border-subtle` edge (unlock.rs' frame,
-/// which keeps its own private).
-fn compact_shell<'a>(body: Element<'a, Message>) -> Element<'a, Message> {
-    let s = ewe::theme::tokens().size;
-    container(
-        row![
-            kit::tile("terminal", s.icon_3xl),
-            container(body).width(Length::Fill)
-        ]
-        .spacing(s.space_md)
-        .align_y(Alignment::Center),
-    )
-    // `.safe-compact` centres the body in `space-md` padding and lets a body
-    // taller than that run out over it, as much above as below
-    // (prompt-approve-all): centring in the whole height with no padding
-    // is the same, and never squeezes the buttons
-    .padding(Padding::from([0.0, s.space_lg]))
-    .center_y(Length::Fill)
-    .width(Length::Fill)
-    .class(Container::Custom(Box::new(|_| {
-        let t = ewe::theme::tokens();
-        ewe::iced::widget::container::Style {
-            background: Some(Background::Color(ewe::theme::color(t.color.surface_raised))),
-            text_color: Some(ewe::theme::color(t.color.text_primary)),
-            border: Border {
-                color: ewe::theme::color(t.color.border_subtle),
-                width: t.shape.border_1,
-                radius: 0.0.into(),
-            },
-            ..Default::default()
-        }
-    })))
-    .into()
+    crate::screens::unlock::compact_shell("terminal", body.into())
 }
 
 #[cfg(test)]

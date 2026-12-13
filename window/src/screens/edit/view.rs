@@ -6,7 +6,7 @@
 use std::borrow::Cow;
 use std::sync::OnceLock;
 
-use ewe::iced::widget::{Column, button as iced_button, column, container, row, rule, space, text_input};
+use ewe::iced::widget::{Column, button as iced_button, column, container, row, space, text_input};
 use ewe::iced::{Background, Border, Pixels};
 use ewe::prelude::*;
 use ewe::theme::{Container, Text as TextClass};
@@ -555,40 +555,5 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
         .primary()
         .on_press_maybe((!st.saving).then(|| m(Msg::Save)));
     let cancel = button("Cancel").variant(Variant::Ghost).on_press(m(Msg::Cancel));
-    let under = s.space_md + s.space_xs;
-    let buttons = container(
-        row![space().width(Length::Fill), cancel, save]
-            .spacing(s.space_s)
-            .align_y(Alignment::Center),
-    )
-    .padding(Padding {
-        top: s.space_s + s.space_xs,
-        right: 0.0,
-        bottom: under,
-        left: 0.0,
-    })
-    .width(Length::Fill);
-    let foot = container(
-        container(column![
-            rule::horizontal(t.shape.border_1).class(ewe::theme::Divider::Subtle),
-            buttons
-        ])
-        .width(Length::Fill)
-        .class(foot_look()),
-    )
-    .max_width(max)
-    .width(Length::Fill);
-    widgets::sticky(body, foot, s.space_md, under).into()
-}
-
-/// `.safe-formfoot`: the pane's own `surface-raised`, a subtle line on top.
-fn foot_look() -> Container<'static> {
-    Container::Custom(Box::new(|_| {
-        let t = ewe::theme::tokens();
-        ewe::iced::widget::container::Style {
-            background: Some(Background::Color(ewe::theme::color(t.color.surface_raised))),
-            text_color: Some(ewe::theme::color(t.color.text_primary)),
-            ..Default::default()
-        }
-    }))
+    crate::parts::form::with_foot(body, vec![cancel.into(), save.into()], max)
 }

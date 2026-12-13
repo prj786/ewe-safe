@@ -33,7 +33,7 @@ use crate::back::Reply;
 use crate::cx::Cx;
 use crate::demo::Demo;
 use crate::parts::kit::xs;
-use crate::screens::{Layers, ScreenMsg, Showing};
+use crate::screens::{Layers, Prompt, ScreenMsg, Showing};
 use crate::secret::Secret;
 
 #[derive(Debug, Default)]
@@ -196,14 +196,13 @@ pub fn forget(st: &mut State) {
 }
 
 /// The field takes the focus once the prompt shows (Confirm.svelte's
-/// `$effect`), after any other screen's start-up focus.
+/// `$effect`), a turn after the round that drew it.
 pub fn follow(st: &mut State, cx: &mut Cx, on: Showing) -> Task<Message> {
-    if on != Showing::Prompt || !st.drawn.get() || st.mounted || cx.status.is_none() {
+    if on != Showing::Prompt(Prompt::Confirm) || !st.drawn.get() || st.mounted || cx.status.is_none()
+    {
         return Task::none();
     }
     st.mounted = true;
-    // a turn later: the unlock screen's own start-up focus (for a field that
-    // isn't in this prompt) runs first and would take ours
     Task::perform(async { tokio::task::yield_now().await }, |_| ())
         .then(|_| focus_if_there(field_id()))
 }

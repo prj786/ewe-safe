@@ -28,11 +28,9 @@ pub mod words;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use ewe::iced::advanced::widget::operation::{Outcome, Scrollable};
-use ewe::iced::advanced::widget::{Id as WidgetId, Operation};
-use ewe::iced::widget::operation::{self as op, AbsoluteOffset, RelativeOffset};
+use ewe::iced::advanced::widget::Id as WidgetId;
+use ewe::iced::widget::operation::{self as op, RelativeOffset};
 use ewe::iced::widget::{Column, Id, column, container, row, scrollable, space};
-use ewe::iced::{Rectangle, Vector};
 use ewe::prelude::*;
 use ewe::theme::Text as TextClass;
 use ewe::widget::{
@@ -40,12 +38,13 @@ use ewe::widget::{
 };
 use serde_json::Value;
 
-use crate::app::{Message, after};
+use crate::app::Message;
 use crate::back::{Item, Kind, Reply};
 use crate::cx::{Connect, Cx, Editing, Filter, View};
 use crate::demo::Demo;
 use crate::format::{and_list, count, host_line, last_used, short_fp};
 use crate::parts::kit::{self, md};
+use crate::parts::layer;
 use crate::screens::{Layers, ScreenMsg, Showing};
 
 use words::{CONFIRMS, Gate, GateKind};
@@ -101,8 +100,6 @@ pub struct State {
     /// SshKeyNew where it shows (`None`: nowhere).
     pub key_at: Option<key_new::Mount>,
     pub key: key_new::State,
-    /// A scene's computers (the demo has no `ewe-remote`).
-    pub remote_pinned: bool,
     /// Answers numbered below this were asked before the last lock.
     pub floor: u64,
 }
@@ -152,10 +149,7 @@ pub enum Msg {
     CloseDialog,
     /// A scene: a section at the top of the page, or its end.
     ScrollTo(&'static str),
-    ScrolledBy(f32),
     ScrollEnd,
-    /// A scene's computers (`ewe-remote` in the demo).
-    Pin(Box<Value>),
 }
 
 pub fn m(msg: Msg) -> Message {
@@ -254,9 +248,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             {
                 cx.ssh.services = sv.get("services").clone();
             }
-            if let Some(rm) = remote
-                && !st.remote_pinned
-            {
+            if let Some(rm) = remote {
                 cx.ssh.remote = if rm.ok() { rm.0 } else { Value::Null };
             }
             Task::none()
@@ -517,14 +509,14 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
         Msg::HostAdd => {
             let n = next(st);
             st.host_edit = Some(host_edit::State::open(n, None));
-            look::focus_in_sheet(host_edit::alias_id())
+            layer::focus_in_sheet(host_edit::alias_id())
         }
         Msg::HostEdit(alias) => {
             st.menu = None;
             let n = next(st);
             let h = hosts(cx).into_iter().find(|h| s(h, "alias") == alias).cloned();
             st.host_edit = Some(host_edit::State::open(n, h.as_ref()));
-            look::focus_in_sheet(host_edit::address_id())
+            layer::focus_in_sheet(host_edit::address_id())
         }
         Msg::Host(hm) => {
             let Some(h) = st.host_edit.as_mut() else {
@@ -612,14 +604,8 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             st.sign_ask = None;
             Task::none()
         }
-        Msg::ScrollTo(name) => scroll_to(section_id(name)),
-        Msg::ScrolledBy(y) => op::scroll_to(page_id(), AbsoluteOffset { x: 0.0, y }),
+        Msg::ScrollTo(name) => layer::scroll_to_section(page_id(), section_id(name)),
         Msg::ScrollEnd => op::snap_to(page_id(), RelativeOffset { x: 0.0, y: 1.0 }),
-        Msg::Pin(v) => {
-            st.remote_pinned = true;
-            cx.ssh.remote = *v;
-            Task::none()
-        }
     }
 }
 
@@ -643,50 +629,6 @@ fn enable(st: &mut State, cx: &mut Cx, confirm: String, turn_on: bool) -> Task<M
         async move { api.ssh_enable(Some(confirm)).await },
         move |r| m(Msg::Enabled(n, turn_on, r)),
     )
-}
-
-/// A section at the top of the page (a scene's `sec`): where it is in the
-/// page, then the page scrolled there.
-fn scroll_to(target: WidgetId) -> Task<Message> {
-    struct Find {
-        target: WidgetId,
-        content: Option<Rectangle>,
-        found: Option<Rectangle>,
-    }
-    impl Operation<f32> for Find {
-        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<f32>)) {
-            operate(self);
-        }
-        fn scrollable(
-            &mut self,
-            id: Option<&WidgetId>,
-            _bounds: Rectangle,
-            content: Rectangle,
-            _translation: Vector,
-            _state: &mut dyn Scrollable,
-        ) {
-            if id == Some(&page_id()) {
-                self.content = Some(content);
-            }
-        }
-        fn container(&mut self, id: Option<&WidgetId>, bounds: Rectangle) {
-            if id == Some(&self.target) {
-                self.found = Some(bounds);
-            }
-        }
-        fn finish(&self) -> Outcome<f32> {
-            match (self.content, self.found) {
-                (Some(c), Some(f)) => Outcome::Some(f.y - c.y),
-                _ => Outcome::None,
-            }
-        }
-    }
-    ewe::iced::advanced::widget::operate(Find {
-        target,
-        content: None,
-        found: None,
-    })
-    .map(|y| m(Msg::ScrolledBy(y)))
 }
 
 /// The safe locked (or the window closes): every passphrase goes, every
@@ -815,7 +757,7 @@ pub fn follow(st: &mut State, cx: &mut Cx, on: Showing) -> Task<Message> {
             st.key = key_new::State::new(n, &a.way);
             if a.sheet {
                 // the sheet's first field (trap.js)
-                tasks.push(look::focus_in_sheet(if a.way == "file" {
+                tasks.push(layer::focus_in_sheet(if a.way == "file" {
                     key_new::file_id()
                 } else {
                     key_new::title_id()
@@ -858,7 +800,7 @@ pub fn layers<'a>(st: &'a State, cx: &'a Cx) -> Layers<'a> {
         && a.sheet
     {
         let title = if a.way == "file" { "Add a key file" } else { "New key" };
-        l.over = Some(look::sheet(
+        l.over = Some(layer::sheet(
             "terminal",
             title.into(),
             vec![key_new::form(&st.key, cx, true)],
@@ -962,9 +904,9 @@ fn gate_part<'a>(st: &'a State, cx: &'a Cx, gate: Option<Gate>) -> Vec<Element<'
         .spacing(sz.space_s + sz.space_xs)
         .align_y(Alignment::Start);
         let approval = column![
-            look::label("Ask before a key is used"),
+            kit::label("Ask before a key is used"),
             approval_seg(&st.choice, cx, |c| m(Msg::Choice(c))),
-            look::caption(words::confirm_caption(&st.choice))
+            kit::caption(words::confirm_caption(&st.choice))
         ]
         .spacing(sz.space_s);
         let busy = cx.busy == "ssh-enable";
@@ -989,11 +931,11 @@ fn gate_part<'a>(st: &'a State, cx: &'a Cx, gate: Option<Gate>) -> Vec<Element<'
         return parts;
     }
     if gate.kind == GateKind::Problem {
-        parts.push(look::alert(
+        parts.push(kit::alert(
             Tone::Danger,
             "circle-alert",
             "ewe Safe can’t be your SSH agent yet",
-            vec![look::alert_desc(gate.problem.clone())],
+            vec![kit::alert_desc(gate.problem.clone())],
             Vec::new(),
         ));
     } else if gate.kind == GateKind::Move {
@@ -1061,7 +1003,7 @@ fn gate_part<'a>(st: &'a State, cx: &'a Cx, gate: Option<Gate>) -> Vec<Element<'
                     .into(),
             );
         }
-        parts.push(look::alert(
+        parts.push(kit::alert(
             Tone::Warning,
             "triangle-alert",
             title,
@@ -1120,7 +1062,7 @@ fn gate_part<'a>(st: &'a State, cx: &'a Cx, gate: Option<Gate>) -> Vec<Element<'
     );
     parts.push(look::well(vec![agent, ask]));
     if gate.kind == GateKind::Good && !gate.own_lines.is_empty() {
-        parts.push(look::caption(format!(
+        parts.push(kit::caption(format!(
             "Your own lines in ~/.ssh/config name another agent for {}. ewe Safe never changes your lines, and answers for them anyway.",
             and_list(&gate.own_lines)
         )));
@@ -1132,24 +1074,16 @@ fn toggle(st: &State, of: MenuOf) -> Option<MenuOf> {
     if st.menu.as_ref() == Some(&of) { None } else { Some(of) }
 }
 
-/// A section, with an id so a scene can scroll to it.
+/// A section, with an id so a scene can scroll to it (on the section's own
+/// box: the margin above stays outside, as `scrollIntoView` put the title
+/// itself at the page's top).
 fn section<'a>(
     name: &'static str,
     title: &'a str,
     desc: &'a str,
     actions: Vec<Element<'a, Message>>,
 ) -> Element<'a, Message> {
-    // the margin above stays outside: a scene's scroll puts the section's
-    // own top at the page's top (scrollIntoView)
-    let sz = ewe::theme::tokens().size;
-    column![
-        space().height(sz.space_md),
-        container(look::section(title, desc, actions, true))
-            .id(Id::from(format!("safe-ssh-section-{name}")))
-            .width(Length::Fill)
-    ]
-    .width(Length::Fill)
-    .into()
+    kit::section(title, desc, actions, false, Some(section_id(name)))
 }
 
 /// 3. A key's row.
@@ -1467,7 +1401,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     body = body.push(
         container(look::note(
             if account { "cloud" } else { "laptop" },
-            look::caption(if account {
+            kit::caption(if account {
                 "Your keys, hosts and these settings follow your ewe account to every computer you sign in to."
             } else {
                 "This safe is only on this computer."
@@ -1492,14 +1426,17 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
         .on_scroll(|v| m(Msg::Scrolled(v.absolute_offset().y > 0.0)))
         .width(Length::Fill)
         .height(Length::Fill);
-    let head = look::page_head(
+    let head = kit::page_head(
         "SSH",
         "Your SSH keys, and the places they open.",
-        button("Connect…")
-            .icon("link")
-            .primary()
-            .on_press_maybe((!ro).then(|| m(Msg::OpenConnect(Connect::default()))))
-            .into(),
+        None,
+        Some(
+            button("Connect…")
+                .icon("link")
+                .primary()
+                .on_press_maybe((!ro).then(|| m(Msg::OpenConnect(Connect::default()))))
+                .into(),
+        ),
         st.scrolled,
     );
     let col = column![head, page].width(Length::Fill).height(Length::Fill);
@@ -1558,15 +1495,17 @@ fn open_menu<'a>(st: &'a State, cx: &'a Cx) -> Option<(MenuAt, ewe::widget::menu
 
 // ── scenes ──────────────────────────────────────────────────────────────
 
-/// Steps `gap` apart (the reference shots ran theirs 0.6 s apart; the demo
-/// answers at once, so these are shorter and the shot settles in time).
+/// Steps 100 ms apart (the reference shots ran theirs 0.6 s apart; the
+/// demo answers at once, so these are shorter and the shot settles in time).
 fn steps(list: Vec<Message>) -> Task<Message> {
     let gap = Duration::from_millis(100); // ewe-lint: allow(raw-duration)
-    Task::batch(
-        list.into_iter()
-            .enumerate()
-            .map(|(n, msg)| after(gap * (n as u32 + 1), msg)),
-    )
+    crate::demo::steps(gap, gap, list)
+}
+
+/// The page's own scenes' steps, from 200 ms (the page's first answers in).
+fn page_steps(list: Vec<Message>) -> Task<Message> {
+    let gap = Duration::from_millis(100); // ewe-lint: allow(raw-duration)
+    crate::demo::steps(gap * 2, gap, list)
 }
 
 /// What the reference shot clicked and typed (mock-shots.sh's steps).
@@ -1581,7 +1520,6 @@ pub fn scene(_st: &mut State, cx: &mut Cx, scene: &str) -> Task<Message> {
     let gh = crate::demo::MOCK_SSH.to_string();
     // the SSH key list's scenes: SSH keys → New
     if b.starts_with("ssh-key-new") && b != "ssh-key-new-sheet" {
-        cx.ui.pick(Filter::kind(Kind::SshKey));
         let new = Message::Screen(ScreenMsg::Items(crate::screens::items::Msg::NewPressed));
         let file = k(K::Way("file".into()));
         return steps(match b.as_str() {
@@ -1605,9 +1543,6 @@ pub fn scene(_st: &mut State, cx: &mut Cx, scene: &str) -> Task<Message> {
         });
     }
     if b == "connect-pick-key" {
-        cx.ui.pick(Filter::kind(Kind::SshKey));
-        cx.ui.selected = Some(gh);
-        cx.ui.detail = true;
         return steps(vec![Message::Screen(ScreenMsg::Items(crate::screens::items::Msg::Detail(
             crate::parts::detail::Msg::Connect,
         )))]);
@@ -1615,9 +1550,6 @@ pub fn scene(_st: &mut State, cx: &mut Cx, scene: &str) -> Task<Message> {
     if !demo::ours(&b) {
         return Task::none();
     }
-    cx.ui.go(View::Ssh);
-    let flags = demo::scene_flags(&b);
-    let pin = m(Msg::Pin(Box::new(demo::remote(&flags))));
     if let Some(svc) = b.strip_prefix("connect-") {
         let service = match svc {
             s if s.starts_with("github") => "github",
@@ -1656,9 +1588,7 @@ pub fn scene(_st: &mut State, cx: &mut Cx, scene: &str) -> Task<Message> {
             "connect-cloud-check-later" => vec![next.clone(), next],
             _ => Vec::new(),
         };
-        let mut all = vec![pin];
-        all.extend(list);
-        return steps(all);
+        return page_steps(list);
     }
     if b.starts_with("ssh-takeover") {
         cx.ui.takeover = true;
@@ -1669,9 +1599,7 @@ pub fn scene(_st: &mut State, cx: &mut Cx, scene: &str) -> Task<Message> {
             "ssh-takeover-done" => vec![typed, tk(T::Move)],
             _ => Vec::new(),
         };
-        let mut all = vec![pin];
-        all.extend(list);
-        return steps(all);
+        return page_steps(list);
     }
     let keys = m(Msg::ScrollTo("keys"));
     let hosts = m(Msg::ScrollTo("hosts"));
@@ -1703,9 +1631,7 @@ pub fn scene(_st: &mut State, cx: &mut Cx, scene: &str) -> Task<Message> {
         "ssh-key-file-sheet" => vec![keys, m(Msg::NewKey("file".into()))],
         _ => Vec::new(),
     };
-    let mut all = vec![pin];
-    all.extend(list);
-    steps(all)
+    page_steps(list)
 }
 
 pub fn demo(d: &Demo, verb: &str, args: &Value) -> Option<Value> {

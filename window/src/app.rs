@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::time::Duration;
 
 use ewe::app::{App, Args, Core, Settings as AppSettings};
-use ewe::iced::widget::{container, space, stack};
+use ewe::iced::widget::{Stack as stack_of, container, space};
 use ewe::iced::{Size, window};
 use ewe::prelude::*;
 use ewe::shortcuts::{Shortcut, Shortcuts};
@@ -162,6 +162,17 @@ impl Safe {
 
     pub fn compact(&self) -> bool {
         self.mode != Mode::Main
+    }
+
+    /// Which compact prompt this process is, if any.
+    pub fn prompt(&self) -> Option<crate::screens::Prompt> {
+        use crate::screens::Prompt;
+        match self.mode {
+            Mode::Main => None,
+            Mode::Unlock => Some(Prompt::Unlock),
+            Mode::Confirm(_) => Some(Prompt::Confirm),
+            Mode::Approve(_) => Some(Prompt::Approve),
+        }
     }
 
     /// App.svelte's `follow(a)`: `--show`, `--new`, `--import`, `--ssh`.
@@ -383,7 +394,7 @@ impl Safe {
         } else {
             Task::none()
         };
-        Task::batch([t, follow, done])
+        crate::screens::batch([t, follow, done])
     }
 
     /// The window's content at `size` (the frame, or a prompt).
@@ -428,14 +439,17 @@ impl Safe {
             };
         let rail = crate::parts::rail::view(cx, rail_mode, tier.rail_icons, height);
         let pane = crate::screens::pane(self);
-        let pane = crate::parts::kit::pane(pane, crate::parts::kit::toasts(cx));
         let shell = crate::parts::kit::app_shell(rail, pane);
         let layers = self.screens.layers(cx);
         let shell = with_sheet(shell, layers.sheet);
         let shell = modal(shell, layers.dialog);
-        match layers.over {
-            Some(over) => stack![shell, over].into(),
-            None => shell,
+        // the toasts over everything, the sheets' and dialogs' scrim too
+        // (0.5.3's z-index 50 over their 40): "Copied" from a sheet shows
+        match (layers.over, crate::parts::kit::toasts(cx)) {
+            (None, None) => shell,
+            (over, toasts) => {
+                stack_of::with_children(std::iter::once(shell).chain(over).chain(toasts)).into()
+            }
         }
     }
 
@@ -470,13 +484,20 @@ impl Safe {
         if self.compact() {
             return Shortcuts::new([Shortcut::new("Esc", Message::Key(KeyAct::Escape)).global()]);
         }
+        // Esc closes the editor even from inside one of its fields (0.5.3's
+        // window `keydown`: the field never kept it), so it fires over a
+        // focused field while the editor is up; an overlay that took it (the
+        // generator, a menu, a dialog, a sheet) spends it first
+        let esc = Shortcut::new("Esc", Message::Key(KeyAct::Escape));
+        let editing = self.cx.ui.editing.is_some()
+            && crate::screens::showing(self) == crate::screens::Showing::Open(View::Items);
         Shortcuts::new([
             Shortcut::new("Ctrl+F", Message::Key(KeyAct::Find)).global(),
             Shortcut::new("Ctrl+N", Message::Key(KeyAct::New)).global(),
             Shortcut::new("Ctrl+L", Message::Key(KeyAct::Lock)).global(),
             Shortcut::new("Ctrl+C", Message::Key(KeyAct::CopyPassword)),
             Shortcut::new("Ctrl+Shift+C", Message::Key(KeyAct::CopyUsername)),
-            Shortcut::new("Esc", Message::Key(KeyAct::Escape)),
+            if editing { esc.global() } else { esc },
         ])
     }
 

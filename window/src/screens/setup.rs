@@ -8,14 +8,13 @@
 //! [`State::pw2`]), and the master password that opens an existing safe
 //! (`pw` on the Open step) — each a [`Secret`] (never printed, wiped on
 //! drop). "Type it again" is checked against the first in place
-//! ([`look::same`]: no copy). Create moves the first into `init` (the
+//! ([`crate::secret::same`]: no copy). Create moves the first into `init` (the
 //! second is wiped there and then), Open moves it into `open`: the fields
 //! are empty while the daemon answers. A suggested passphrase arrives as a
 //! secret and fills both. Leaving the screen, locking or closing wipes
 //! what is typed.
 
-pub mod kit;
-pub mod look;
+pub mod emergency;
 
 use std::time::Duration;
 
@@ -30,10 +29,11 @@ use crate::back::{Generated, PlaceArgs, Reply};
 use crate::cx::Cx;
 use crate::demo::Demo;
 use crate::format;
-use crate::parts::kit::{self as pkit, md};
+use crate::parts::kit::{self, Choice, md};
+use crate::parts::pick;
 use crate::screens::{Layers, ScreenMsg, Showing};
 use crate::secret::Secret;
-use look::{Choice, Pick, same};
+use crate::secret::same;
 
 /// Where the setup screens are (Setup.svelte's `step`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -214,7 +214,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             }
             Task::none()
         }
-        Msg::OpenFile => look::pick(cx, Pick::Kdbx, |p| m(Msg::Picked(p))),
+        Msg::OpenFile => pick::pick(cx, pick::Pick::Kdbx, |p| m(Msg::Picked(p))),
         Msg::Picked(Some(path)) => {
             st.open_place = Some(PlaceArgs {
                 place: "local".into(),
@@ -348,7 +348,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
                 Task::none()
             }
         }
-        Msg::Print => kit::print(cx, kit::facts(cx, &st.cloud), |ok| m(Msg::Printed(ok))),
+        Msg::Print => emergency::print(cx, emergency::facts(cx, &st.cloud), |ok| m(Msg::Printed(ok))),
         Msg::Printed(ok) => {
             if !ok {
                 cx.say("ewe Safe couldn’t open the print dialog.", "circle-alert", None);
@@ -434,11 +434,11 @@ fn steps<'a>(at: Step) -> Element<'a, Message> {
 }
 
 fn h<'a>(t: Type, words: &'a str) -> Element<'a, Message> {
-    pkit::ty(t, words).class(TextClass::Primary).into()
+    kit::ty(t, words).class(TextClass::Primary).into()
 }
 
 fn line<'a>(t: Type, words: impl Into<String>) -> Element<'a, Message> {
-    pkit::ty(t, words).class(TextClass::Secondary).into()
+    kit::ty(t, words).class(TextClass::Secondary).into()
 }
 
 /// A master password field (`pwField`): large, mono, the check when it
@@ -493,19 +493,19 @@ fn place_choice<'a>(st: &State, kind: &'static str, desc: String, disabled: bool
 fn welcome<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     let s = ewe::theme::tokens().size;
     let mut parts: Vec<Element<'a, Message>> = vec![
-        pkit::tile("vault", s.icon_4xl),
-        look::head(
+        kit::tile("vault", s.icon_4xl),
+        kit::head(
             h(Type::H1, "ewe Safe"),
             Some(line(Type::BodyLg, "Your passwords in one file that only you can open.")),
         ),
     ];
     let known = known(cx);
     if known.as_ref().is_some_and(|(k, _)| k == "local") {
-        parts.push(look::alert(
+        parts.push(kit::alert(
             Tone::Info,
             "info",
             "Your other computer keeps its safe on that computer only",
-            vec![look::alert_line(
+            vec![kit::alert_desc(
                 "Move it to your ewe account there to use it here, or make a new safe.",
             )],
             vec![],
@@ -529,7 +529,7 @@ fn welcome<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             parts.push(
                 column![
                     c.view(None),
-                    look::actions(
+                    kit::actions(
                         vec![
                             button("Create a new safe")
                                 .icon("plus")
@@ -572,7 +572,7 @@ fn welcome<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                 .spacing(s.space_s + s.space_xs)
                 .into(),
             );
-            parts.push(look::actions(
+            parts.push(kit::actions(
                 vec![
                     button("Create a new safe")
                         .icon("plus")
@@ -591,7 +591,7 @@ fn welcome<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             ));
         }
     }
-    look::stage(parts, false, true, false, stage_id())
+    kit::stage(parts, false, true, false, stage_id())
 }
 
 fn place<'a>(st: &'a State) -> Element<'a, Message> {
@@ -648,7 +648,7 @@ fn place<'a>(st: &'a State) -> Element<'a, Message> {
             container(
                 row![
                     icon("chevron-down").px(s.icon_sm).class(TextClass::Secondary),
-                    pkit::ty(Type::Label, "More places").class(TextClass::Secondary)
+                    kit::ty(Type::Label, "More places").class(TextClass::Secondary)
                 ]
                 .spacing(s.space_xs)
                 .align_y(Alignment::Center),
@@ -672,7 +672,7 @@ fn place<'a>(st: &'a State) -> Element<'a, Message> {
     }
     let mut parts: Vec<Element<'a, Message>> = vec![
         steps(Step::Place),
-        look::head(
+        kit::head(
             h(Type::H2, "Where should ewe Safe keep the file?"),
             Some(line(
                 Type::Body,
@@ -682,7 +682,7 @@ fn place<'a>(st: &'a State) -> Element<'a, Message> {
         stack.into(),
     ];
     if !signed {
-        parts.push(look::actions(
+        parts.push(kit::actions(
             vec![
                 button("Open ewe Sync")
                     .icon("user")
@@ -700,7 +700,7 @@ fn place<'a>(st: &'a State) -> Element<'a, Message> {
             false,
         ));
     }
-    parts.push(look::actions(
+    parts.push(kit::actions(
         vec![
             button("Back")
                 .variant(Variant::Ghost)
@@ -714,7 +714,7 @@ fn place<'a>(st: &'a State) -> Element<'a, Message> {
         true,
         false,
     ));
-    look::stage(parts, false, false, false, stage_id())
+    kit::stage(parts, false, false, false, stage_id())
 }
 
 fn password<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
@@ -733,7 +733,7 @@ fn password<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     .spacing(s.space_s + s.space_xs)
     .width(Length::Fill);
     if !st.pw.is_empty() {
-        form = form.push(look::strength(&st.pw));
+        form = form.push(kit::strength(&st.pw));
     }
     form = form.push(pw_field(
         &st.pw2,
@@ -753,7 +753,7 @@ fn password<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     );
     let mut parts: Vec<Element<'a, Message>> = vec![
         steps(Step::Password),
-        look::head(
+        kit::head(
             h(Type::H2, "Choose a master password"),
             Some(line(
                 Type::Body,
@@ -761,21 +761,21 @@ fn password<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             )),
         ),
         form.into(),
-        look::alert(
+        kit::alert(
             Tone::Warning,
             "triangle-alert",
             "If you forget this password, nobody can open your safe. There is no reset.",
             vec![],
             vec![],
         ),
-        look::muted(
+        kit::caption(
             "Later, Settings can let your login password unlock ewe Safe on this computer. The master password always works.",
         ),
     ];
     if !st.error.is_empty() {
-        parts.push(look::error_line(st.error.clone()));
+        parts.push(kit::error_line(st.error.clone()));
     }
-    parts.push(look::actions(
+    parts.push(kit::actions(
         vec![
             button("Back")
                 .variant(Variant::Ghost)
@@ -789,7 +789,7 @@ fn password<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
         true,
         false,
     ));
-    look::stage(parts, false, false, false, stage_id())
+    kit::stage(parts, false, false, false, stage_id())
 }
 
 fn open<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
@@ -808,12 +808,12 @@ fn open<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
         None => String::new(),
     };
     let mut parts: Vec<Element<'a, Message>> = vec![
-        pkit::tile("lock", s.icon_4xl),
+        kit::tile("lock", s.icon_4xl),
         column![
-            pkit::ty(Type::H2, "Open your safe")
+            kit::ty(Type::H2, "Open your safe")
                 .class(TextClass::Primary)
                 .align_x(Alignment::Center),
-            pkit::xs(where_)
+            kit::xs(where_)
                 .class(TextClass::Muted)
                 .align_x(Alignment::Center)
         ]
@@ -834,9 +834,9 @@ fn open<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
         .into(),
     ];
     if st.wrong {
-        parts.push(look::error_line(WRONG));
+        parts.push(kit::error_line(WRONG));
     } else if !st.error.is_empty() {
-        parts.push(look::error_line(st.error.clone()));
+        parts.push(kit::error_line(st.error.clone()));
     }
     parts.push(
         button(if busy { "Opening…" } else { "Open safe" })
@@ -852,21 +852,21 @@ fn open<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             .on_press(m(Msg::Go(Step::Welcome)))
             .into(),
     );
-    look::stage(parts, true, true, true, stage_id())
+    kit::stage(parts, true, true, true, stage_id())
 }
 
 fn kit_step<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     let parts: Vec<Element<'a, Message>> = vec![
         steps(Step::Kit),
-        look::head(
+        kit::head(
             h(Type::H2, "Print your Emergency Kit"),
             Some(line(
                 Type::Body,
                 "Write your master password on it and keep it somewhere safe, away from this computer.",
             )),
         ),
-        kit::paper(kit::facts(cx, &st.cloud)),
-        look::actions(
+        emergency::paper(emergency::facts(cx, &st.cloud)),
+        kit::actions(
             vec![
                 button("Print…")
                     .icon("printer")
@@ -881,7 +881,7 @@ fn kit_step<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             false,
         ),
     ];
-    look::stage(parts, false, false, false, stage_id())
+    kit::stage(parts, false, false, false, stage_id())
 }
 
 /// The setup screens in the pane (the rail stays, bare).
@@ -899,30 +899,24 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
 
 const TYPED: &str = "amble-crisp-lantern-oyster-velvet";
 
-/// A setup scene's steps (mock-shots.sh's): the step it starts on, what
-/// it typed and pressed.
-pub fn scene(st: &mut State, cx: &mut Cx, scene: &str) -> Task<Message> {
+/// The step a setup scene starts on (`demo::scene_start` sets it before the
+/// screen mounts).
+pub fn scene_step(b: &str) -> Option<&'static str> {
+    if !b.starts_with("setup") {
+        return None;
+    }
+    Some(match b {
+        "setup-place" | "setup-place-signedout" | "setup-place-more" => "place",
+        b if b.starts_with("setup-password") || b.starts_with("setup-kit") => "password",
+        _ => "welcome",
+    })
+}
+
+/// A setup scene's steps (mock-shots.sh's): what it typed and pressed.
+pub fn scene(_st: &mut State, _cx: &mut Cx, scene: &str) -> Task<Message> {
     let b = crate::demo::scene_base(scene);
     if !b.starts_with("setup") {
         return Task::none();
-    }
-    let start = match b {
-        "setup-place" | "setup-place-signedout" | "setup-place-more" => Step::Place,
-        b if b.starts_with("setup-password") || b.starts_with("setup-kit") => Step::Password,
-        _ => Step::Welcome,
-    };
-    cx.ui.setup_step = Some(
-        match start {
-            Step::Place => "place",
-            Step::Password => "password",
-            _ => "welcome",
-        }
-        .into(),
-    );
-    st.step = start;
-    if b == "setup-place-signedout" {
-        // the dev mock's `signedin=0`: what the mount's `ewe-cloud status` said
-        let _ = update(st, cx, Msg::Cloud(Reply(json!({"ok": true, "signed_in": false}))));
     }
     let pw = |v: &str| m(Msg::Pw(Secret::new(v.into())));
     let pw2 = |v: &str| m(Msg::Pw2(Secret::new(v.into())));
@@ -958,9 +952,9 @@ pub fn scene(st: &mut State, cx: &mut Cx, scene: &str) -> Task<Message> {
     }
     let ends = matches!(b, "setup-place-more" | "setup-kit-end");
     Task::batch([
-        look::steps(Duration::from_millis(400), Duration::from_millis(200), msgs), // ewe-lint: allow(raw-duration)
+        crate::demo::steps(Duration::from_millis(400), Duration::from_millis(200), msgs), // ewe-lint: allow(raw-duration)
         if ends {
-            look::again(m(Msg::ScrollEnd))
+            crate::demo::again(m(Msg::ScrollEnd))
         } else {
             Task::none()
         },
@@ -1028,6 +1022,11 @@ pub fn demo_scene(d: &mut Demo, scene: &str) {
         }
     }
     match b {
+        // the dev mock's `signedin=0`: what the mount's `ewe-cloud status` says
+        "setup-place-signedout" => {
+            d.extra
+                .insert("tool:cloud_status".into(), json!({"ok": true, "signed_in": false}));
+        }
         "setup-password-busy" => d.hung.push("init".into()),
         "setup-open-busy" => d.hung.push("open".into()),
         "setup-password-error" => {

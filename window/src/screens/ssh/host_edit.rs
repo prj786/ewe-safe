@@ -12,11 +12,12 @@ use ewe::widget::{Variant, button, select, text_field};
 use serde_json::Value;
 
 use crate::app::Message;
+use crate::parts::{kit, layer};
 use crate::back::Reply;
 use crate::cx::Cx;
 use crate::format;
 
-use super::{look, words};
+use super::words;
 
 #[derive(Debug, Default)]
 pub struct State {
@@ -283,9 +284,9 @@ pub fn view<'a>(h: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             .on_change(|k| m(Msg::Key(k))),
     );
     if !h.error.is_empty() {
-        form = form.push(look::error_line(h.error.clone()));
+        form = form.push(kit::error_line(h.error.clone()));
     }
-    form = form.push(look::caption(
+    form = form.push(kit::caption(
         "This host is in your ewe settings, so all your computers get it.",
     ));
     body.push(form.into());
@@ -299,7 +300,7 @@ pub fn view<'a>(h: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             .on_press_maybe((!h.busy).then(|| m(Msg::Save)))
             .into(),
     ];
-    look::sheet("server", title, body, foot, m(Msg::Close))
+    layer::sheet("server", title, body, foot, m(Msg::Close))
 }
 
 /// `.safe-fields`: address, user and port side by side (2 : 1 : 1).

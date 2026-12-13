@@ -75,6 +75,17 @@ impl From<String> for Secret {
     }
 }
 
+/// The two secrets are the same (Setup's "Type it again", Change the master
+/// password): compared in place, byte by byte, without a copy into a plain
+/// string, in a time that depends on the length only.
+pub fn same(a: &Secret, b: &Secret) -> bool {
+    let (a, b) = (a.expose().as_bytes(), b.expose().as_bytes());
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,5 +137,14 @@ mod tests {
         let mut args = serde_json::json!({"password": Secret::new(PW.into()).into_value()});
         safe_client::scrub(&mut args);
         assert!(!args.to_string().contains(PW));
+    }
+
+    #[test]
+    fn same_compares_without_a_copy() {
+        let a = Secret::new("amble-crisp".into());
+        assert!(same(&a, &Secret::new("amble-crisp".into())));
+        assert!(!same(&a, &Secret::new("amble-crisq".into())));
+        assert!(!same(&a, &Secret::new("amble".into())));
+        assert!(same(&Secret::default(), &Secret::default()));
     }
 }

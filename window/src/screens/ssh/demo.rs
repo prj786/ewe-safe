@@ -669,6 +669,8 @@ pub fn scene_data(d: &mut Demo, b: &str) {
         }
     }
     d.extra.insert("ssh:flags".into(), f.json());
+    // your ewe computers: what `ewe-remote status --offline` says in this scene
+    d.extra.insert("tool:remote_status".into(), remote(&f));
     let hang = |d: &mut Demo, v: &str| d.hung.push(v.into());
     match b {
         "ssh-loading" => {

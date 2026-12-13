@@ -18,6 +18,7 @@ use ewe::widget::{Variant, button, text_field};
 use serde_json::Value;
 
 use crate::app::Message;
+use crate::parts::{kit, layer};
 use crate::back::Reply;
 use crate::cx::{Cx, View};
 use crate::format::{and_list, count};
@@ -157,9 +158,9 @@ pub fn update(t: &mut State, cx: &mut Cx, msg: Msg) -> (Task<Message>, bool) {
             let plan = r.0;
             // keyboard first: the first passphrase field, else Move
             let focus = if arr(&plan, "needs_passphrase").is_empty() {
-                look::focus_in_sheet(move_id())
+                layer::focus_in_sheet(move_id())
             } else {
-                look::focus_in_sheet(pass_id(0))
+                layer::focus_in_sheet(pass_id(0))
             };
             t.plan = Some(plan);
             (focus, false)
@@ -266,7 +267,7 @@ fn missing<'a>(keys: &[Value], agent: &str) -> Element<'a, Message> {
         and_list(&names),
         if n == 1 { "it" } else { "them" }
     );
-    look::alert(
+    kit::alert(
         Tone::Warning,
         "triangle-alert",
         format!(
@@ -274,7 +275,7 @@ fn missing<'a>(keys: &[Value], agent: &str) -> Element<'a, Message> {
             count(n, "key", "keys"),
             if n == 1 { "is" } else { "are" }
         ),
-        vec![look::alert_desc(desc)],
+        vec![kit::alert_desc(desc)],
         vec![
             button(format!("Import from {agent}"))
                 .icon("file-down")
@@ -297,11 +298,11 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             body.push(look::result(None, "", "ewe Safe is looking at your SSH setup…"));
         }
         (Phase::Done, Some(done)) => {
-            body.push(look::alert(
+            body.push(kit::alert(
                 Tone::Success,
                 "circle-check",
                 "ssh asks ewe Safe now",
-                vec![look::alert_desc(
+                vec![kit::alert_desc(
                     "Every ssh and git on this computer asks ewe Safe for keys.",
                 )],
                 Vec::new(),
@@ -368,8 +369,8 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                     .collect();
                 body.push(
                     column![
-                        look::label("Key files you can delete"),
-                        look::caption(
+                        kit::label("Key files you can delete"),
+                        kit::caption(
                             "These keys are in ewe Safe now, and ewe Safe signs for them. The files are still in ~/.ssh. Delete them when you are ready."
                         ),
                         ewe::iced::widget::Row::with_children(chips)
@@ -383,7 +384,7 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
         }
         _ => {
             if !t.error.is_empty() {
-                body.push(look::alert(
+                body.push(kit::alert(
                     Tone::Danger,
                     "circle-x",
                     t.error.clone(),
@@ -399,7 +400,7 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                         "Nothing to move. ewe Safe already answers ssh here.",
                     ));
                 } else {
-                    body.push(look::secondary(
+                    body.push(kit::secondary(
                         "ewe Safe checked your SSH setup. Nothing changes until you press Move. ewe Safe never deletes or changes your key files.",
                     ));
                     let agent = agent_of(plan, cx);
@@ -463,8 +464,8 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                 let needs = strs(plan, "needs_passphrase");
                 if !needs.is_empty() {
                     let mut col = Column::new().spacing(s.space_s).width(Length::Fill);
-                    col = col.push(look::label("Key files with a passphrase"));
-                    col = col.push(look::caption(
+                    col = col.push(kit::label("Key files with a passphrase"));
+                    col = col.push(kit::caption(
                         "Type the passphrase to bring the key in. ewe Safe keeps it with the key, so ssh never asks again. Leave it empty to skip the file.",
                     ));
                     for (n, f) in needs.iter().enumerate() {
@@ -513,7 +514,7 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                     .map(String::from)
                     .collect();
                 if !own.is_empty() {
-                    body.push(look::caption(format!(
+                    body.push(kit::caption(format!(
                         "Your own lines in ~/.ssh/config name another agent for {}. ewe Safe never changes your lines, and answers for them anyway.",
                         and_list(&own)
                     )));
@@ -550,7 +551,7 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             );
         }
     }
-    look::sheet(
+    layer::sheet(
         "arrow-right",
         "Move SSH to ewe Safe".into(),
         body,

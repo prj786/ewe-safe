@@ -251,7 +251,7 @@ fn setup_suggests_a_passphrase_into_both_fields() {
     assert_eq!(rec.tap.of("generate"), vec![json!({"words": 5})]);
     let s = &a.screens.setup;
     assert_eq!(s.pw.expose(), "amble-crisp-lantern-oyster-velvet");
-    assert!(setup::look::same(&s.pw, &s.pw2) && s.show);
+    assert!(safe_window::secret::same(&s.pw, &s.pw2) && s.show);
     never_printed(&a, &run, "amble-crisp-lantern-oyster-velvet");
     walk(&mut run, &mut a, vec![su(setup::Msg::Create)]);
     assert_eq!(
@@ -358,7 +358,7 @@ fn printing_never_runs_in_the_demo_or_a_test() {
     let mut a = start(&rec, &mut run);
     let t = a.update(su(setup::Msg::Print));
     assert_eq!(t.units(), 0, "no portal call");
-    let f = setup::kit::facts(
+    let f = setup::emergency::facts(
         &a.cx,
         &json!({"ok": true, "signed_in": true, "server": "https://cloud.example.org", "user": "sam", "display_name": "Sam"}),
     );

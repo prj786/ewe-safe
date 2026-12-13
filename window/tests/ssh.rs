@@ -218,8 +218,9 @@ fn in_approve_deny_keeps_the_focus_and_enter_after_startup_exits_1() {
     run.send(&mut a, Message::Painted);
     run.settle(&mut a, STEP);
     assert!(run.log.iter().any(focus_deny), "{:?}", run.log);
-    // a status in a compact prompt makes the unlock screen focus its field
-    // (unlock::follow): Deny takes the focus back afterwards
+    // a status in --approve (none is asked; one that came anyway): the
+    // unlock screen leaves the focus alone (it focuses only in --unlock),
+    // and Deny takes the focus again afterwards all the same
     let before = run.log.len();
     let epoch = a.cx.epoch;
     run.send(
@@ -231,8 +232,8 @@ fn in_approve_deny_keeps_the_focus_and_enter_after_startup_exits_1() {
     );
     run.settle(&mut a, STEP);
     assert!(
-        a.screens.unlock.mounted,
-        "the unlock screen asked for the focus"
+        !a.screens.unlock.mounted,
+        "the unlock screen asked for the focus in --approve"
     );
     let after: Vec<&Message> = run.log[before..].iter().collect();
     assert!(after.iter().any(|m| focus_deny(m)), "{after:?}");

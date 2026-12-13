@@ -18,7 +18,6 @@
 //! [`prompt_view`] call. A phase-2 slice replaces its placeholder file and
 //! touches no shared file: every screen is registered below already.
 
-use ewe::iced::widget::opaque;
 use ewe::prelude::*;
 use ewe::widget::{Dialog, Sheet};
 use serde_json::Value;
@@ -40,8 +39,29 @@ pub enum Showing {
     Unlock,
     /// The safe is open: one of its views.
     Open(View),
-    /// A compact prompt (`--unlock`, `--confirm`, `--approve`).
-    Prompt,
+    /// A compact prompt: which one (a screen acts only in its own).
+    Prompt(Prompt),
+}
+
+/// The compact prompts (their processes: `--unlock`, `--confirm`,
+/// `--approve`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Prompt {
+    Unlock,
+    Confirm,
+    Approve,
+}
+
+/// Tasks run together. Nothing to run is `Task::none()`: an empty batch is
+/// still a stream, and the window's other answers would come in another
+/// order behind it.
+pub fn batch(tasks: impl IntoIterator<Item = Task<Message>>) -> Task<Message> {
+    let mut v: Vec<Task<Message>> = tasks.into_iter().filter(|t| t.units() > 0).collect();
+    match v.len() {
+        0 => Task::none(),
+        1 => v.pop().unwrap_or_else(Task::none),
+        _ => Task::batch(v),
+    }
 }
 
 /// A screen's layers over the window: a side sheet, a dialog (libewe's,
@@ -87,9 +107,10 @@ macro_rules! screens {
                 $( $field::forget(&mut self.$field); )*
             }
 
-            /// After every update: what each screen's `$effect`s did.
+            /// After every update: what each screen's `$effect`s did
+            /// (nothing to do is no task).
             pub fn follow(&mut self, cx: &mut Cx, on: Showing) -> Task<Message> {
-                Task::batch([ $( $field::follow(&mut self.$field, cx, on), )* ])
+                batch([ $( $field::follow(&mut self.$field, cx, on), )* ])
             }
 
             pub fn subscription(&self, cx: &Cx) -> Subscription<Message> {
@@ -105,7 +126,7 @@ macro_rules! screens {
 
             /// A `--shot=` scene: every screen sets up its part.
             pub fn scene(&mut self, cx: &mut Cx, scene: &str) -> Task<Message> {
-                Task::batch([ $( $field::scene(&mut self.$field, cx, scene), )* ])
+                batch([ $( $field::scene(&mut self.$field, cx, scene), )* ])
             }
         }
 
@@ -151,8 +172,8 @@ pub fn msg<M>(wrap: fn(M) -> ScreenMsg) -> impl Fn(M) -> Message {
 /// What the pane shows (App.svelte).
 pub fn showing(s: &Safe) -> Showing {
     let cx = &s.cx;
-    if s.compact() {
-        Showing::Prompt
+    if let Some(p) = s.prompt() {
+        Showing::Prompt(p)
     } else if !cx.daemon.available {
         Showing::Down
     } else if cx.status.is_none() {
@@ -179,7 +200,7 @@ pub fn pane(s: &Safe) -> Element<'_, Message> {
         Showing::Open(View::Settings) => settings::view(&sc.settings, cx),
         Showing::Open(View::Import) => import::view(&sc.import, cx),
         Showing::Open(View::Ssh) => ssh::view(&sc.ssh, cx),
-        Showing::Prompt => crate::app::blank(),
+        Showing::Prompt(_) => crate::app::blank(),
     }
 }
 
@@ -244,9 +265,4 @@ pub fn typing() -> Subscription<Message> {
         }
         _ => None,
     })
-}
-
-/// An element that takes every click and key under it (an overlay's ground).
-pub fn opaque_over<'a>(e: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
-    opaque(e)
 }

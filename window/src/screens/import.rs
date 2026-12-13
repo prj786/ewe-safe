@@ -23,8 +23,8 @@ use crate::app::Message;
 use crate::back::Reply;
 use crate::cx::{Cx, Filter, View};
 use crate::demo::Demo;
-use crate::parts::kit as pkit;
-use crate::screens::setup::look::{self, Choice, Pick};
+use crate::parts::kit::{self, Choice};
+use crate::parts::pick;
 use crate::screens::{Layers, ScreenMsg, Showing};
 
 /// The three ways in: `format`, glyph, title, line.
@@ -191,9 +191,9 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             reset(st);
             Task::none()
         }
-        Msg::Choose => look::pick(
+        Msg::Choose => pick::pick(
             cx,
-            if st.format == "1pux" { Pick::Onepux } else { Pick::Csv },
+            if st.format == "1pux" { pick::Pick::Onepux } else { pick::Pick::Csv },
             |p| m(Msg::Picked(p)),
         ),
         Msg::Picked(Some(path)) => {
@@ -364,9 +364,9 @@ pub fn labelled<'a>(label: &'a str, note: &'a str, field: Element<'a, Message>) 
     let s = ewe::theme::tokens().size;
     column![
         row![
-            pkit::ty(Type::Label, label).class(TextClass::Primary),
+            kit::ty(Type::Label, label).class(TextClass::Primary),
             ewe::iced::widget::space().width(Length::Fill),
-            pkit::ty(Type::LabelItalic, note).class(TextClass::Muted)
+            kit::ty(Type::LabelItalic, note).class(TextClass::Muted)
         ]
         .align_y(Alignment::End),
         field
@@ -385,11 +385,11 @@ fn done_view<'a>(st: &'a State, d: &'a Value) -> Vec<Element<'a, Message>> {
         .and_then(Value::as_array)
         .map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect())
         .unwrap_or_default();
-    let mut parts: Vec<Element<'a, Message>> = vec![look::alert(
+    let mut parts: Vec<Element<'a, Message>> = vec![kit::alert(
         Tone::Success,
         "circle-check",
         format!("Imported {} items", total(&rep)),
-        vec![look::alert_line(format!(
+        vec![kit::alert_desc(format!(
             "{} logins and {} notes are in your safe{}.",
             n(&rep, "logins"),
             n(&rep, "notes"),
@@ -416,7 +416,7 @@ fn done_view<'a>(st: &'a State, d: &'a Value) -> Vec<Element<'a, Message>> {
         .line_height(ewe::iced::Pixels(s.line_md))
         .width(Length::Fill)
         .into();
-        parts.push(look::alert(
+        parts.push(kit::alert(
             Tone::Warning,
             "triangle-alert",
             "Delete the export file now",
@@ -425,7 +425,7 @@ fn done_view<'a>(st: &'a State, d: &'a Value) -> Vec<Element<'a, Message>> {
         ));
     }
     match &st.super_p {
-        Some(_) if st.super_p_state == "done" => parts.push(look::alert(
+        Some(_) if st.super_p_state == "done" => parts.push(kit::alert(
             Tone::Success,
             "circle-check",
             "Super+P now fills from ewe Safe",
@@ -433,11 +433,11 @@ fn done_view<'a>(st: &'a State, d: &'a Value) -> Vec<Element<'a, Message>> {
             vec![],
         )),
         Some(p) => {
-            let mut lines = vec![look::alert_line("Fill logins into any window from ewe Safe instead.")];
+            let mut lines = vec![kit::alert_desc("Fill logins into any window from ewe Safe instead.")];
             if !st.super_p_state.is_empty() && st.super_p_state != "busy" {
-                lines.push(look::alert_line(st.super_p_state.clone()));
+                lines.push(kit::alert_desc(st.super_p_state.clone()));
             }
-            parts.push(look::alert(
+            parts.push(kit::alert(
                 Tone::Info,
                 "key-round",
                 format!("Super+P still uses {}", provider_name(p)),
@@ -452,7 +452,7 @@ fn done_view<'a>(st: &'a State, d: &'a Value) -> Vec<Element<'a, Message>> {
         }
         None => {}
     }
-    parts.push(look::actions(
+    parts.push(kit::actions(
         vec![
             button("Show my items").primary().on_press(m(Msg::ShowItems)).into(),
             button("Import more")
@@ -472,14 +472,14 @@ fn report_view<'a>(st: &'a State, rep: &'a Value) -> Vec<Element<'a, Message>> {
     let nskip = skipped.map_or(0, Vec::len) as u64;
     let grid = column![
         row![
-            look::stat(n(rep, "logins"), "Logins"),
-            look::stat(n(rep, "notes"), "Notes"),
-            look::stat(n(rep, "otps"), "One-time codes"),
+            kit::stat(n(rep, "logins"), "Logins"),
+            kit::stat(n(rep, "notes"), "Notes"),
+            kit::stat(n(rep, "otps"), "One-time codes"),
         ]
         .spacing(s.space_s),
         row![
-            look::stat(n(rep, "attachments"), "Attachments"),
-            look::stat(
+            kit::stat(n(rep, "attachments"), "Attachments"),
+            kit::stat(
                 n(rep, "duplicates"),
                 if st.skip_duplicates {
                     "Duplicates, skipped"
@@ -487,13 +487,13 @@ fn report_view<'a>(st: &'a State, rep: &'a Value) -> Vec<Element<'a, Message>> {
                     "Duplicates, kept"
                 }
             ),
-            look::stat(nskip, "Skipped"),
+            kit::stat(nskip, "Skipped"),
         ]
         .spacing(s.space_s),
     ]
     .spacing(s.space_s);
     let mut parts: Vec<Element<'a, Message>> = vec![
-        look::section("What will come in", "", false, None),
+        kit::section("What will come in", "", vec![], false, None),
         grid.into(),
     ];
     if let Some(sk) = skipped.filter(|a| !a.is_empty()) {
@@ -517,17 +517,18 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             .on_press(Message::Go(View::Settings))
             .into()
     });
-    let head = look::page_head(
+    let head = kit::page_head(
         "Import",
         "Bring your passwords from 1Password. Bitwarden, browsers, KeePass and pass come later.",
         back,
+        None,
         st.scrolled,
     );
     let mut parts: Vec<Element<'a, Message>> = Vec::new();
     if let Some(d) = &st.done {
         parts.extend(done_view(st, d));
     } else {
-        parts.push(look::section("From", "", true, None));
+        parts.push(kit::section("From", "", vec![], true, None));
         let mut choices = column![].spacing(s.space_s).width(Length::Fill);
         for (format, glyph, title, desc) in SOURCES {
             let mut c = Choice::new(glyph, title, desc);
@@ -564,7 +565,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                     .into(),
             ));
         }
-        parts.push(look::muted(
+        parts.push(kit::caption(
             "1Password’s export leaves passkeys out. Sign in to each site once with the password, then add a ewe Safe passkey there.",
         ));
         parts.push(labelled(
@@ -581,7 +582,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                 .into(),
         );
         if !st.error.is_empty() {
-            parts.push(look::alert(Tone::Danger, "circle-x", st.error.clone(), vec![], vec![]));
+            parts.push(kit::alert(Tone::Danger, "circle-x", st.error.clone(), vec![], vec![]));
         }
         if let Some(rep) = &st.report {
             parts.extend(report_view(st, rep));
@@ -613,14 +614,14 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                     .into(),
             ],
         };
-        parts.push(look::actions(acts, false, true));
+        parts.push(kit::actions(acts, false, true));
         if st.format == "op" && busy.starts_with("import") {
-            parts.push(look::muted(
+            parts.push(kit::caption(
                 "If 1Password asks, approve ewe Safe there. Reading many items takes a while.",
             ));
         }
     }
-    column![head, look::page_body(parts, page_id(), |y| m(Msg::Scrolled(y)))]
+    column![head, kit::page_body(parts, page_id(), |y| m(Msg::Scrolled(y)))]
         .width(Length::Fill)
         .height(Length::Fill)
         .into()
@@ -629,12 +630,11 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
 // ── scenes and the dev mock ─────────────────────────────────────────────
 
 /// An import scene's steps (mock-shots.sh's): the view, what it pressed.
-pub fn scene(_st: &mut State, cx: &mut Cx, scene: &str) -> Task<Message> {
+pub fn scene(_st: &mut State, _cx: &mut Cx, scene: &str) -> Task<Message> {
     let b = crate::demo::scene_base(scene);
     if !b.starts_with("import") {
         return Task::none();
     }
-    cx.ui.go(View::Import);
     let check = || m(Msg::Run(true));
     let choose = || m(Msg::Choose);
     let op = || m(Msg::Format("op"));
@@ -660,9 +660,9 @@ pub fn scene(_st: &mut State, cx: &mut Cx, scene: &str) -> Task<Message> {
         "import-report" | "import-report-end" | "import-report-skip" | "import-importing"
     );
     Task::batch([
-        look::steps(Duration::from_millis(500), Duration::from_millis(250), msgs), // ewe-lint: allow(raw-duration)
+        crate::demo::steps(Duration::from_millis(500), Duration::from_millis(250), msgs), // ewe-lint: allow(raw-duration)
         if ends {
-            look::again(m(Msg::ScrollEnd))
+            crate::demo::again(m(Msg::ScrollEnd))
         } else {
             Task::none()
         },

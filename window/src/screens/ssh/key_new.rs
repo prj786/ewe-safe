@@ -15,12 +15,12 @@ use ewe::theme::Text as TextClass;
 use ewe::widget::{Segment, Variant, button, segmented, text_field};
 
 use crate::app::Message;
+use crate::parts::kit::Choice;
 use crate::back::Reply;
 use crate::cx::Cx;
 use crate::parts::kit;
 use crate::secret::Secret;
 
-use super::look;
 
 /// The demo's chosen file (devmock.js `pick_file`): never read.
 pub const DEMO_FILE: &str = "/home/sam/.ssh/id_ed25519";
@@ -134,22 +134,9 @@ pub fn update(k: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
         }
         Msg::Choose => {
             let id = k.id;
-            if cx.demo {
-                // the dev mock's answer; the portal never opens in a scene or a test
-                return Task::done(m(Msg::Picked(id, Some(DEMO_FILE.into()))));
-            }
-            let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
-            let req = ewe::dialog::OpenRequest {
-                title: "Choose the private key".into(),
-                current_folder: home.map(|h| h.join(".ssh")),
-                ..ewe::dialog::OpenRequest::default()
-            };
-            ewe::dialog::open_file(req).map(move |paths| {
-                let p = paths
-                    .and_then(|p| p.into_iter().next())
-                    .map(|p| p.to_string_lossy().into_owned());
-                m(Msg::Picked(id, p))
-            })
+            // the portal (from `~/.ssh`); the dev mock's path in a scene,
+            // nothing in a test
+            crate::parts::pick::pick(cx, crate::parts::pick::Pick::SshKey, move |p| m(Msg::Picked(id, p)))
         }
         Msg::Picked(id, p) => {
             if id == k.id
@@ -302,11 +289,11 @@ pub fn form<'a>(k: &'a State, _cx: &'a Cx, sheet: bool) -> Element<'a, Message> 
             .on_press(m(Msg::Choose));
         fields = fields.push(
             column![
-                look::label("Private key"),
+                kit::label("Private key"),
                 row![container(path).width(Length::Fill), choose]
                     .spacing(s.space_s)
                     .align_y(Alignment::Center),
-                look::helper(
+                kit::caption(
                     "OpenSSH or PEM (PKCS#8). The file stays where it is: delete it once the key is in ewe Safe, if you like."
                 )
             ]
@@ -346,20 +333,19 @@ pub fn form<'a>(k: &'a State, _cx: &'a Cx, sheet: bool) -> Element<'a, Message> 
     if k.way == "new" {
         let mut types = Column::new().spacing(s.space_s).width(Length::Fill);
         for (id, name, desc) in TYPES {
-            types = types.push(look::choice(
-                k.key_type == id,
-                name,
-                desc.to_string(),
-                Some(m(Msg::Type(id.to_string()))),
-                true,
-            ));
+            types = types.push(
+                Choice::plain(name, desc)
+                    .selected(k.key_type == id)
+                    .small(true)
+                    .view(Some(m(Msg::Type(id.to_string())))),
+            );
         }
         fields = fields.push(
-            column![look::label("Type"), types].spacing(s.space_xs),
+            column![kit::label("Type"), types].spacing(s.space_xs),
         );
     }
     if !k.error.is_empty() {
-        fields = fields.push(look::error_line(k.error.clone()));
+        fields = fields.push(kit::error_line(k.error.clone()));
     }
     col = col.push(fields);
     let saving = k.saving;
@@ -370,32 +356,19 @@ pub fn form<'a>(k: &'a State, _cx: &'a Cx, sheet: bool) -> Element<'a, Message> 
     } else {
         "Add the key"
     };
-    let foot = row![
-        ewe::iced::widget::space().width(Length::Fill),
-        button("Cancel")
-            .variant(Variant::Ghost)
-            .on_press(m(Msg::Cancel)),
-        button(primary)
-            .primary()
-            .on_press_maybe((!saving).then(|| m(Msg::Save)))
-    ]
-    .spacing(s.space_s)
-    .align_y(Alignment::Center);
-    if sheet {
-        col = col.push(foot);
-    } else {
-        let t = ewe::theme::tokens();
-        col = col.push(
-            column![
-                ewe::iced::widget::rule::horizontal(t.shape.border_1),
-                container(foot).padding(Padding {
-                    top: s.space_s + s.space_xs,
-                    ..Padding::ZERO
-                })
-            ]
-            .width(Length::Fill),
-        );
-    }
+    let cancel = button("Cancel").variant(Variant::Ghost).on_press(m(Msg::Cancel));
+    let save = button(primary).primary().on_press_maybe((!saving).then(|| m(Msg::Save)));
     let max = s.panel_lg + s.space_xl + s.space_md;
-    container(col).max_width(max).width(Length::Fill).into()
+    if sheet {
+        col = col.push(
+            row![ewe::iced::widget::space().width(Length::Fill), cancel, save]
+                .spacing(s.space_s)
+                .align_y(Alignment::Center),
+        );
+        return container(col).max_width(max).width(Length::Fill).into();
+    }
+    // in the item column: the editor's `.safe-formfoot`, at the column's
+    // bottom under a short form
+    let body = container(col).max_width(max).width(Length::Fill);
+    crate::parts::form::with_foot(body, vec![cancel.into(), save.into()], max)
 }
