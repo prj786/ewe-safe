@@ -1,6 +1,10 @@
 //! Approve.svelte: `--approve`, the SSH agent's question — **the ssh
-//! slice**. The compact frame is `unlock::compact_frame`; the exit code is
-//! the answer (0 allow, 1 deny or closed).
+//! slice**. The compact frame is `unlock::compact_frame`. **Fail closed**:
+//! Allow is `Message::Allow` (the process prints `allow` and exits 0 — the
+//! daemon requires both); Deny, Esc, the 60 s, a close request, anything
+//! else exits 1 and prints nothing (`app::prompt_outcome`; `Quit(0)` here
+//! is a no). Focus Deny first (an Enter meant for a terminal never allows).
+//! The prompt asks the daemon nothing (`Safe::start`).
 
 use ewe::prelude::*;
 use serde_json::Value;

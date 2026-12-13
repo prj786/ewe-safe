@@ -173,6 +173,8 @@ pub struct Cx {
     pub api: Api,
     /// The demo's answers (`--shot`, tests): nothing reaches the system.
     pub demo: bool,
+    /// A compact prompt's process (`--unlock`, `--confirm`, `--approve`).
+    pub compact: bool,
     /// The demo's pinned clock (None: the real one).
     pub clock: Option<Zoned>,
     /// A screenshot: timers that would change what shows are held (the
@@ -218,6 +220,7 @@ impl Cx {
         Cx {
             api,
             demo,
+            compact: false,
             clock: None,
             still: false,
             daemon: DaemonState::up(),

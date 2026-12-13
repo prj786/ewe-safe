@@ -8,7 +8,7 @@
 //! `ewe-safe-unlock`, a process per prompt, the exit code is the answer)
 //! are two libewe apps around it — one binary, two app ids.
 
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::time::Duration;
 
 use ewe::app::{App, Args, Core, Settings as AppSettings};
@@ -31,9 +31,29 @@ pub const WINDOW: Size = Size::new(1040.0, 680.0); // ewe-lint: allow — 0.5.3'
 /// The compact prompts' size: ewe's hyprland.lua floats them at 560 × 200.
 pub const PROMPT: Size = Size::new(560.0, 200.0); // ewe-lint: allow — hyprland.lua's float size
 
-/// The prompt's answer, read by `main` once the window is gone: 1 (closed,
-/// denied) unless the prompt said otherwise.
-pub static EXIT_CODE: AtomicI32 = AtomicI32::new(1);
+/// A prompt's answer, read by `main` once the window is gone: `NO_ANSWER`
+/// until the prompt gives one ([`Message::Quit`]); no answer is 1.
+pub static EXIT_CODE: AtomicI32 = AtomicI32::new(NO_ANSWER);
+/// `--approve`'s Allow ([`Message::Allow`]): the only way that prompt exits 0.
+pub static ALLOWED: AtomicBool = AtomicBool::new(false);
+/// No answer yet (a close request, a crash, an error: the answer is no).
+pub const NO_ANSWER: i32 = -1;
+
+/// How a prompt's process ends (main prints the line and exits with the
+/// code). **Fail closed**: 0 only for an explicit positive answer —
+/// `--unlock` once the safe is open, `--confirm` once the daemon confirmed
+/// (`Message::Quit(0)`), `--approve` only through `Message::Allow`, which
+/// also prints `allow` on stdout (the daemon requires both). Anything else —
+/// the window closed by the compositor, Esc, Deny, the 60 s, an error —
+/// exits 1 and prints nothing.
+pub fn prompt_outcome(mode: &Mode, answer: i32, allowed: bool) -> (i32, Option<&'static str>) {
+    match mode {
+        Mode::Approve(_) if answer == 0 && allowed => (0, Some("allow")),
+        Mode::Approve(_) => (1, None),
+        _ if answer == 0 => (0, None),
+        _ => (1, None),
+    }
+}
 
 #[derive(Debug, Clone)]
 pub enum Message {
@@ -63,8 +83,11 @@ pub enum Message {
     Key(KeyAct),
     /// A printable key nobody took: type to search.
     Typed(String),
-    /// The prompt is done: its exit code.
+    /// The prompt is done: its answer (0 yes, 1 no). In `--approve` only
+    /// [`Message::Allow`] is a yes.
     Quit(i32),
+    /// `--approve`: Allow (prints `allow` and exits 0).
+    Allow,
     /// The scene is set up (`--shot=`).
     Shot,
     /// A frame was drawn (the start-up mark).
@@ -97,6 +120,10 @@ pub struct Safe {
     pub screens: Screens,
     pub launch: Launch,
     pub mode: Mode,
+    /// A prompt's answer, once given (`Message::Quit`).
+    pub answer: Option<i32>,
+    /// `--approve` was allowed (`Message::Allow`).
+    pub allowed: bool,
     paint_pending: bool,
 }
 
@@ -104,20 +131,33 @@ impl Safe {
     /// The window over `api`, no task run yet (tests build it this way).
     pub fn new(api: Api, demo: bool, launch: Launch) -> Safe {
         let mode = launch.mode();
+        let mut cx = Cx::new(api, demo);
+        cx.compact = mode != Mode::Main;
         Safe {
-            cx: Cx::new(api, demo),
+            cx,
             screens: Screens::default(),
             launch,
             mode,
+            answer: None,
+            allowed: false,
             paint_pending: true,
         }
     }
 
     /// App.svelte's onMount: what it was asked to show, then `safe.start()`.
+    /// A prompt asks only for what it shows (its field's focus is on the
+    /// path of every fill and every `git push`): `status` (`--approve` not
+    /// even that), never the items, never `[safe]`.
     pub fn start(&mut self) -> Task<Message> {
-        let l = self.launch.clone();
-        let follow = self.follow(&l);
-        Task::batch([follow, self.refresh(), self.load_settings()])
+        match self.mode {
+            Mode::Main => {
+                let l = self.launch.clone();
+                let follow = self.follow(&l);
+                Task::batch([follow, self.refresh(), self.load_settings()])
+            }
+            Mode::Approve(_) => Task::none(),
+            Mode::Unlock | Mode::Confirm(_) => self.refresh(),
+        }
     }
 
     pub fn compact(&self) -> bool {
@@ -231,7 +271,7 @@ impl Safe {
                 }
                 self.cx.daemon = DaemonState::up();
                 self.cx.status = Some(r);
-                if self.cx.set_up() && !self.cx.locked() {
+                if self.cx.set_up() && !self.cx.locked() && !self.compact() {
                     self.load_items()
                 } else {
                     self.forget();
@@ -291,14 +331,25 @@ impl Safe {
             },
             Message::Key(k) => crate::screens::key(self, k),
             Message::Typed(s) => crate::screens::typed(self, s),
+            Message::Quit(_) if self.answer.is_some() => Task::none(),
             Message::Quit(code) => {
+                self.answer = Some(code);
                 EXIT_CODE.store(code, Ordering::SeqCst);
                 // the password field's copy goes before the window does
                 self.screens.forget();
                 ewe::iced::exit()
             }
+            Message::Allow => {
+                if !matches!(self.mode, Mode::Approve(_)) {
+                    return Task::none();
+                }
+                self.allowed = true;
+                ALLOWED.store(true, Ordering::SeqCst);
+                self.update(Message::Quit(0))
+            }
             Message::Shot => {
                 let scene = self.launch.shot.clone().unwrap_or_default();
+                self.cx.compact = self.mode != Mode::Main;
                 crate::demo::scene(self, &scene)
             }
             Message::Painted => {
@@ -319,6 +370,7 @@ impl Safe {
         let on = crate::screens::showing(self);
         let follow = self.screens.follow(&mut self.cx, on);
         let done = if self.mode == Mode::Unlock
+            && self.answer.is_none()
             && self.cx.status.is_some()
             && self.cx.set_up()
             && !self.cx.locked()
@@ -388,7 +440,11 @@ impl Safe {
             self.cx.toasts.subscription().map(Message::Toast),
             self.screens.subscription(&self.cx),
         ];
-        if let Some(source) = self.cx.api.events() {
+        // the daemon's events: the window, and the unlock prompt (it is done
+        // once the safe opens, however it opened); `--confirm` and
+        // `--approve` need none
+        let wants_events = matches!(self.mode, Mode::Main | Mode::Unlock);
+        if let Some(source) = self.cx.api.events().filter(|_| wants_events) {
             subs.push(events::subscription(source).map(Message::Event));
         }
         if self.paint_pending {
@@ -510,7 +566,7 @@ impl App for Window {
 
 /// The compact prompts: `ewe-safe-unlock` (hyprland.lua floats it at
 /// 560 × 200), a process per prompt, never single-instance; the exit code
-/// is the answer ([`EXIT_CODE`]).
+/// is the answer, fail closed ([`prompt_outcome`]).
 pub struct Prompt(pub Safe);
 
 impl App for Prompt {
@@ -556,7 +612,8 @@ impl App for Prompt {
     }
 
     fn window_closed(&mut self, _core: &Core, _w: ewe::app::Window) -> Task<Message> {
-        // closed = the answer is no (exit 1); the field's copy goes first
+        // closed (the compositor's close, Super+Q) gives no answer: the
+        // process exits 1 (`prompt_outcome`); the field's copy goes first
         self.0.screens.forget();
         Task::none()
     }

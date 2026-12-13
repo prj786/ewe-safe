@@ -54,6 +54,10 @@ harness, review lessons) and `komble-arch/docs/KOMBLE-LIBEWE.md`.
 | `ewe.conf` | read as today (the `[safe]` table through `ewe-conf get`); the window writes nothing to it directly | one writer |
 | words | English verbatim | parity |
 | ewe-system | not used | apps migration only |
+| the prompts' exit codes (lead, 2026-12-13, phase 1) | **fail closed**: 0 only for an explicit positive answer; `--approve`'s Allow also prints `allow` on stdout (the daemon will require both: `fix/approve-fail-closed`); a compositor close, Esc, Deny, a timeout, an error → 1, nothing printed | 0.5.3's prompts exit 0 when the compositor closes them, so `--approve` failed open (inventory) |
+| `--unlock --login` (lead, phase 1) | ignored, as 0.5.3 does (unknown arguments are ignored) | parity; nothing runs it today (Safe as the keyring waits for `pam_ewe_safe`) |
+| the prompts' reads (lead, phase 1) | only what they show: `status` for `--unlock`/`--confirm`, nothing for `--approve`; no `list`, no `[safe]`; the event stream for `--unlock` only | the field's focus is on the path of every fill and `git push` |
+| the main window's app id | `ewe-safe-app-next` until the switch, then `ewe-safe` (0.5.3's GTK prgname, `StartupWMClass=ewe-safe`; no rule depends on it) | the inventory |
 
 ## Phases
 
@@ -211,8 +215,14 @@ plus its views, which the shared code already calls: `edit::view(st, cx)` (the i
 - **Text fields with a secret**: `text_field(…, st.pw.expose()).secure(!st.show).on_input(|s|
   m(Msg::Pw(Secret::new(s))))`; on submit `std::mem::take(&mut st.pw)` into the request.
 - **Compact prompts** (`--confirm`, `--approve`): `unlock::compact_frame(glyph, title, line, rest)` is
-  the `.safe-compact` frame; answer with `Task::done(Message::Quit(0|1))` (the process exits with
-  it); Esc is `escape()`; closing the window answers 1 (`EXIT_CODE` starts at 1).
+  the `.safe-compact` frame. **They fail closed** (`app::prompt_outcome`, tested): the process
+  exits 0 only for an explicit positive answer — `--confirm`: `Message::Quit(0)` once the daemon's
+  `confirm` succeeded; `--approve`: **`Message::Allow` only** (it also prints `allow` + newline on
+  stdout, the hotfixed daemon's contract: `fix/approve-fail-closed`; a `Quit(0)` there is a no).
+  Esc (`escape()`), Deny, the 60 s, a close request by the compositor (no answer: `NO_ANSWER`),
+  an error, a panic (abort) → exit 1, nothing printed. One answer per process (a second `Quit` is
+  ignored). A prompt asks only for what it shows (`Safe::start`): `--unlock`/`--confirm` read
+  `status`, `--approve` nothing; never the items, never `[safe]`; events only for `--unlock`.
 - **Looks**: tokens only (`cargo ewe lint`); the shared looks are `parts::kit` (stage, centred,
   tile, empty, letter tiles, txt/md/sm/xs/ty); a slice's own parts go in `parts/<slice>/…` (add the
   `pub mod` line to `parts/mod.rs` at the merge).
@@ -240,7 +250,7 @@ from them goes into its own file meanwhile and is listed in its notes.
 | slice | screens (files) | verbs (`cx.api.*`) | secrets to watch | scenes (scenes.md) |
 |---|---|---|---|---|
 | **items** | `screens/edit.rs` (ItemEdit.svelte + Generator.svelte + cards.js' forms; `parts/items/`), `screens/confirm.rs` (Confirm.svelte, `--confirm`) | add, edit (title, username, url/app/tag + remove_*, clear_url, folder, card {…}, address {…}), generate, show (to load an edit), reveal (password/card fields to load an edit), confirm, window_classes (Pick a window…) | the typed password (`password_value`), notes, a card's number / security code / PIN (`ItemArgs::card`), the generated password (`Generated.value`), the confirm password (`password` or `login_password`); an edit loaded with the old password holds it as a Secret until Save/Cancel/lock | `edit-*`, `generator*`, `prompt-confirm*` |
-| **ssh** | `screens/ssh.rs` (Ssh.svelte + SshConnect, SshKeyNew, SshTakeover, SshHostEdit; `parts/ssh/`), `screens/approve.rs` (Approve.svelte, `--approve`) | ssh_status, ssh_hosts, ssh_services, ssh_enable/disable, ssh_new, ssh_add, ssh_adopt, ssh_takeover, ssh_connect, ssh_test, ssh_host_set/remove, ssh_sign, copy (public_key, clear_after 0), remote_status, remote_terminal, ssh_terminal, open_page; the file picker for a key file (libewe's portal dialog) | a key file's passphrase (`ssh_add`), the takeover's passphrases (path → Secret); the private key text is read by `api.ssh_add` itself (≤ 1 MB, into a Secret) | `ssh*`, `connect-*`, `main-ssh-keys-empty`, `item-ssh-key*` (Connect… from the detail opens `cx.ui.connect`), `prompt-approve*` |
+| **ssh** | `screens/ssh.rs` (Ssh.svelte + SshConnect, SshKeyNew, SshTakeover, SshHostEdit; `parts/ssh/`), `screens/approve.rs` (Approve.svelte, `--approve`: Allow = `Message::Allow`, Deny focused first, the 60 s countdown held when `cx.still`) | ssh_status, ssh_hosts, ssh_services, ssh_enable/disable, ssh_new, ssh_add, ssh_adopt, ssh_takeover, ssh_connect, ssh_test, ssh_host_set/remove, ssh_sign, copy (public_key, clear_after 0), remote_status, remote_terminal, ssh_terminal, open_page; the file picker for a key file (libewe's portal dialog) | a key file's passphrase (`ssh_add`), the takeover's passphrases (path → Secret); the private key text is read by `api.ssh_add` itself (≤ 1 MB, into a Secret) | `ssh*`, `connect-*`, `main-ssh-keys-empty`, `item-ssh-key*` (Connect… from the detail opens `cx.ui.connect`), `prompt-approve*` |
 | **setup** | `screens/setup.rs` (Setup.svelte + the Emergency Kit), `screens/import.rs` (Import.svelte), `screens/settings.rs` (Settings.svelte) | init, open (PlaceArgs), cloud_status, open_ewe_sync, settings_get/set (ewe-conf the only writer), passwd, login_status/enable/disable, check_login_password, place, sync, import (dry run + real), convert, keyring_status/repair/list, passwords_provider, use_safe_for_passwords; the portal file picker (1pux, csv, kdbx); printing the Kit (libewe has no print: a libewe ask, or a PDF) | the new master password (twice), the master password to open a safe, the current + new password (passwd), the login password (login unlock: `check_login_password` then `login_enable`) | `setup*`, `import*`, `settings*` |
 
 What to watch, per slice:

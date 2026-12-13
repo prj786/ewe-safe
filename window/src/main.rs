@@ -19,11 +19,21 @@ fn main() {
     let raw: Vec<String> = std::env::args().skip(1).collect();
     let launch = safe_window::launch::Launch::parse(&raw);
     if launch.compact() && !raw.iter().any(|a| a == "--version") {
-        let r = ewe::app::run::<safe_window::Prompt>();
-        let code = match r {
+        // fail closed: 0 only for an answer the prompt gave (app::prompt_outcome)
+        let answer = match ewe::app::run::<safe_window::Prompt>() {
             Ok(()) => safe_window::app::EXIT_CODE.load(Ordering::SeqCst),
-            Err(_) => 1,
+            Err(_) => safe_window::app::NO_ANSWER,
         };
+        let allowed = safe_window::app::ALLOWED.load(Ordering::SeqCst);
+        let (code, line) = safe_window::app::prompt_outcome(&launch.mode(), answer, allowed);
+        if let Some(line) = line {
+            use std::io::Write;
+            let mut out = std::io::stdout().lock();
+            if writeln!(out, "{line}").and_then(|_| out.flush()).is_err() {
+                // the daemon could not read the answer: it is no
+                std::process::exit(1);
+            }
+        }
         std::process::exit(code);
     }
     if ewe::app::run::<safe_window::Window>().is_err() {

@@ -198,6 +198,10 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             }
             if r.ok() {
                 cx.key_changed = false;
+                if cx.compact {
+                    // the `--unlock` prompt: the daemon said yes, the answer is 0
+                    return Task::batch([Task::done(Message::Refresh), Task::done(Message::Quit(0))]);
+                }
                 return Task::done(Message::Refresh);
             }
             match r.error() {
@@ -243,9 +247,15 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
 /// focus in the field, once per showing. Off screen: a half-typed password
 /// goes.
 pub fn follow(st: &mut State, cx: &mut Cx, on: Showing) -> Task<Message> {
-    let here = on == Showing::Unlock || (on == Showing::Prompt && cx.status.is_some());
+    let prompt = on == Showing::Prompt;
+    let here = on == Showing::Unlock || (prompt && cx.status.is_some());
     if here && !st.mounted {
         st.mounted = true;
+        if prompt {
+            // the prompt shows no lock line: no `[safe]` read, the focus at once
+            crate::trace::mark("field");
+            return ewe::focus::to(field_id());
+        }
         let api = cx.api.clone();
         let settings = Task::perform(async move { api.settings_get().await }, Message::Settings);
         return Task::batch([settings, ewe::focus::to(field_id())]);

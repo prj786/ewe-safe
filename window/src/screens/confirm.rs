@@ -1,7 +1,9 @@
 //! Confirm.svelte: `--confirm --reason TEXT`, a card fill's fresh check
 //! (docs/SYSTEM.md §4) — **the items slice**. The compact frame is
-//! `unlock::compact_frame`; exit 0 once the daemon's `confirm` succeeds
-//! (`Message::Quit(0)`), 1 when closed or Esc.
+//! `unlock::compact_frame`. **Fail closed**: `Message::Quit(0)` only once the
+//! daemon's `confirm` succeeded; Esc, a close request, an error exit 1
+//! (`app::prompt_outcome`). The prompt has `status` (login unlock on?), no
+//! items, no events.
 
 use ewe::prelude::*;
 use serde_json::Value;

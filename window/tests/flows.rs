@@ -6,7 +6,7 @@ mod common;
 
 use common::*;
 use safe_window::Message;
-use safe_window::app::{EXIT_CODE, KeyAct};
+use safe_window::app::{KeyAct, NO_ANSWER, prompt_outcome};
 use safe_window::back::events::{DaemonState, Event, SafeEvent};
 use safe_window::back::{Kind, Reply};
 use safe_window::cx::{Filter, View};
@@ -612,23 +612,115 @@ fn the_unlock_prompt_answers_0_once_open_and_esc_answers_1() {
     assert!(a.compact());
     run.send(&mut a, typed("mock"));
     run.send(&mut a, submit());
-    run.run(&mut a, SOON, |_| {
-        EXIT_CODE.load(std::sync::atomic::Ordering::SeqCst) == 0
-    });
-    assert_eq!(EXIT_CODE.load(std::sync::atomic::Ordering::SeqCst), 0);
+    run.run(&mut a, SOON, |a| a.answer.is_some());
+    assert_eq!(a.answer, Some(0));
+    assert_eq!(prompt_outcome(&a.mode, 0, false), (0, None));
     assert!(a.screens.unlock.password.is_empty());
-    // Esc: closed, the answer is no
+    // Esc: the answer is no, the half-typed password gone
     let tap = Tap::locked();
+    let mut run = Runner::new();
     let mut a = started_with(&tap, &mut run, Launch::parse(&["--unlock".into()]));
     run.send(&mut a, typed("half-typed"));
     run.send(&mut a, Message::Key(KeyAct::Escape));
     assert!(a.screens.unlock.password.is_empty());
-    assert!(
-        run.log.iter().any(|m| matches!(m, Message::Quit(1))) || {
-            run.settle(&mut a, STEP);
-            run.log.iter().any(|m| matches!(m, Message::Quit(1)))
-        }
+    run.run(&mut a, SOON, |a| a.answer.is_some());
+    assert_eq!(a.answer, Some(1));
+}
+
+#[test]
+fn a_wrong_password_in_the_prompt_is_no_answer_yet() {
+    let tap = Tap::locked();
+    let mut run = Runner::new();
+    let mut a = started_with(&tap, &mut run, Launch::parse(&["--unlock".into()]));
+    run.send(&mut a, typed("nope"));
+    run.send(&mut a, submit());
+    run.settle(&mut a, STEP);
+    assert!(a.screens.unlock.wrong);
+    assert_eq!(a.answer, None);
+    // closed now: no answer is a no
+    assert_eq!(prompt_outcome(&a.mode, NO_ANSWER, false), (1, None));
+}
+
+#[test]
+fn a_prompt_closed_by_the_compositor_answers_1() {
+    use ewe::app::App;
+    for args in [
+        vec!["--unlock"],
+        vec!["--confirm", "--reason", "Fill a card"],
+        vec!["--approve"],
+    ] {
+        // the unlock prompt on a locked safe (an open one answers 0 at once)
+        let tap = if args[0] == "--unlock" {
+            Tap::locked()
+        } else {
+            Tap::unlocked()
+        };
+        let mut run = Runner::new();
+        let launch = Launch::parse(&args.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        let a = started_with(&tap, &mut run, launch);
+        let mut p = safe_window::Prompt(a);
+        let core = ewe::test::core_sized::<safe_window::Prompt>(ewe::iced::Size::new(560.0, 200.0));
+        let w = core.windows[0].clone();
+        let _ = p.window_closed(&core, w);
+        assert_eq!(p.0.answer, None, "{args:?}");
+        // what main exits with: 1, nothing printed
+        assert_eq!(
+            prompt_outcome(&p.0.mode, NO_ANSWER, false),
+            (1, None),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn approve_exits_0_only_through_allow_which_prints_allow() {
+    let tap = Tap::unlocked();
+    let mut run = Runner::new();
+    let mut a = started_with(&tap, &mut run, Launch::parse(&["--approve".into()]));
+    // a Quit(0) is no Allow
+    run.send(&mut a, Message::Quit(0));
+    assert_eq!(
+        prompt_outcome(&a.mode, a.answer.unwrap(), a.allowed),
+        (1, None)
     );
+    let mut a = started_with(&tap, &mut run, Launch::parse(&["--approve".into()]));
+    run.send(&mut a, Message::Allow);
+    assert_eq!(a.answer, Some(0));
+    assert_eq!(prompt_outcome(&a.mode, 0, a.allowed), (0, Some("allow")));
+    // Allow means nothing to another prompt (a locked one: no answer yet)
+    let tap = Tap::locked();
+    let mut run = Runner::new();
+    let mut a = started_with(&tap, &mut run, Launch::parse(&["--unlock".into()]));
+    run.send(&mut a, Message::Allow);
+    assert!(a.answer.is_none() && !a.allowed);
+    // the outcome table
+    let approve = safe_window::launch::Mode::Approve(Default::default());
+    assert_eq!(prompt_outcome(&approve, 1, true), (1, None));
+    assert_eq!(prompt_outcome(&approve, NO_ANSWER, true), (1, None));
+    let confirm = safe_window::launch::Mode::Confirm(String::new());
+    assert_eq!(prompt_outcome(&confirm, 0, false), (0, None));
+    assert_eq!(prompt_outcome(&confirm, 1, false), (1, None));
+    assert_eq!(prompt_outcome(&confirm, NO_ANSWER, false), (1, None));
+}
+
+#[test]
+fn the_prompts_ask_only_for_what_they_show() {
+    // an open safe: 0.5.3's prompts listed every item twice
+    let tap = Tap::unlocked();
+    let mut run = Runner::new();
+    let a = started_with(&tap, &mut run, Launch::parse(&["--unlock".into()]));
+    assert_eq!(tap.names(), ["status"]);
+    assert!(tap.tools.lock().unwrap().is_empty());
+    // already open: the unlock prompt is done at once
+    assert_eq!(a.answer, Some(0));
+    let tap = Tap::unlocked();
+    let mut run = Runner::new();
+    let _ = started_with(&tap, &mut run, Launch::parse(&["--confirm".into()]));
+    assert_eq!(tap.names(), ["status"]);
+    let tap = Tap::unlocked();
+    let mut run = Runner::new();
+    let _ = started_with(&tap, &mut run, Launch::parse(&["--approve".into()]));
+    assert!(tap.names().is_empty() && tap.tools.lock().unwrap().is_empty());
 }
 
 #[test]

@@ -447,7 +447,7 @@ mod tests {
             "github.com",
             "work-proxy",
             "github-work",
-            "sam@emoh.lan",
+            "sam@home-pc.lan",
             "10.0.0.2",
         ] {
             assert!(ssh_alias(ok), "{ok}");
