@@ -517,14 +517,14 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
         Msg::HostAdd => {
             let n = next(st);
             st.host_edit = Some(host_edit::State::open(n, None));
-            ewe::focus::to(host_edit::alias_id())
+            look::focus_in_sheet(host_edit::alias_id())
         }
         Msg::HostEdit(alias) => {
             st.menu = None;
             let n = next(st);
             let h = hosts(cx).into_iter().find(|h| s(h, "alias") == alias).cloned();
             st.host_edit = Some(host_edit::State::open(n, h.as_ref()));
-            ewe::focus::to(host_edit::address_id())
+            look::focus_in_sheet(host_edit::address_id())
         }
         Msg::Host(hm) => {
             let Some(h) = st.host_edit.as_mut() else {
@@ -815,7 +815,7 @@ pub fn follow(st: &mut State, cx: &mut Cx, on: Showing) -> Task<Message> {
             st.key = key_new::State::new(n, &a.way);
             if a.sheet {
                 // the sheet's first field (trap.js)
-                tasks.push(ewe::focus::to(if a.way == "file" {
+                tasks.push(look::focus_in_sheet(if a.way == "file" {
                     key_new::file_id()
                 } else {
                     key_new::title_id()
@@ -1086,7 +1086,6 @@ fn gate_part<'a>(st: &'a State, cx: &'a Cx, gate: Option<Gate>) -> Vec<Element<'
             "On, but ssh can still go elsewhere. See above.",
         ),
     };
-    let narrow = cx.tier().narrow;
     let agent = look::row_of(
         look::tile(glyph, Some(tone)),
         column![look::row_title("SSH agent", false), look::row_desc(desc)].into(),
@@ -1101,7 +1100,6 @@ fn gate_part<'a>(st: &'a State, cx: &'a Cx, gate: Option<Gate>) -> Vec<Element<'
             .into(),
         ],
         false,
-        false,
     );
     let confirm = cx
         .ssh
@@ -1114,25 +1112,12 @@ fn gate_part<'a>(st: &'a State, cx: &'a Cx, gate: Option<Gate>) -> Vec<Element<'
         look::row_title("Ask before a key is used", false),
         look::row_desc(words::confirm_row(&confirm))
     ];
-    let ask: Element<'a, Message> = if narrow {
-        look::row_of(
-            look::tile("shield", None),
-            column![ask_text, approval_seg(&confirm, cx, |c| m(Msg::SetConfirm(c)))]
-                .spacing(sz.space_s)
-                .into(),
-            Vec::new(),
-            true,
-            false,
-        )
-    } else {
-        look::row_of(
-            look::tile("shield", None),
-            ask_text.into(),
-            vec![approval_seg(&confirm, cx, |c| m(Msg::SetConfirm(c)))],
-            false,
-            false,
-        )
-    };
+    let ask = look::row_of(
+        look::tile("shield", None),
+        ask_text.into(),
+        vec![approval_seg(&confirm, cx, |c| m(Msg::SetConfirm(c)))],
+        false,
+    );
     parts.push(look::well(vec![agent, ask]));
     if gate.kind == GateKind::Good && !gate.own_lines.is_empty() {
         parts.push(look::caption(format!(
@@ -1153,14 +1138,13 @@ fn section<'a>(
     title: &'a str,
     desc: &'a str,
     actions: Vec<Element<'a, Message>>,
-    narrow: bool,
 ) -> Element<'a, Message> {
     // the margin above stays outside: a scene's scroll puts the section's
     // own top at the page's top (scrollIntoView)
     let sz = ewe::theme::tokens().size;
     column![
         space().height(sz.space_md),
-        container(look::section(title, desc, actions, true, narrow))
+        container(look::section(title, desc, actions, true))
             .id(Id::from(format!("safe-ssh-section-{name}")))
             .width(Length::Fill)
     ]
@@ -1169,7 +1153,7 @@ fn section<'a>(
 }
 
 /// 3. A key's row.
-fn key_row<'a>(st: &'a State, cx: &'a Cx, k: &'a Item, narrow: bool) -> Element<'a, Message> {
+fn key_row<'a>(st: &'a State, cx: &'a Cx, k: &'a Item) -> Element<'a, Message> {
     let sz = ewe::theme::tokens().size;
     let info = k.ssh.clone().unwrap_or_default();
     let signing = &cx.ssh.status["signing"];
@@ -1235,11 +1219,11 @@ fn key_row<'a>(st: &'a State, cx: &'a Cx, k: &'a Item, narrow: bool) -> Element<
         .id(more_id(&of))
         .into(),
     ];
-    look::row_of(look::tile("terminal", None), text.into(), trail, true, narrow)
+    look::row_of(look::tile("terminal", None), text.into(), trail, true)
 }
 
 /// 4. A host's row.
-fn host_row<'a>(st: &'a State, _cx: &'a Cx, h: &'a Value, narrow: bool) -> Element<'a, Message> {
+fn host_row<'a>(st: &'a State, h: &'a Value) -> Element<'a, Message> {
     let sz = ewe::theme::tokens().size;
     let alias = s(h, "alias").to_string();
     let mut title = row![look::row_title(alias.clone(), true)]
@@ -1310,7 +1294,7 @@ fn host_row<'a>(st: &'a State, _cx: &'a Cx, h: &'a Value, narrow: bool) -> Eleme
     } else {
         trail.push(space().width(sz.control_sm).height(sz.control_sm).into());
     }
-    look::row_of(look::tile("server", None), text.into(), trail, true, narrow)
+    look::row_of(look::tile("server", None), text.into(), trail, true)
 }
 
 /// 5. A computer's row.
@@ -1352,7 +1336,6 @@ fn remote_row<'a>(c: &'a Value) -> Element<'a, Message> {
         column![look::row_title(name, false), desc].into(),
         trail,
         false,
-        false,
     )
 }
 
@@ -1360,7 +1343,6 @@ fn remote_row<'a>(c: &'a Value) -> Element<'a, Message> {
 pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     let t = ewe::theme::tokens();
     let sz = t.size;
-    let narrow = cx.tier().narrow;
     let ro = cx.read_only();
     let gate = words::gate_of(&cx.ssh.status, &cx.ssh.hosts);
     let mut body = Column::new().spacing(sz.space_s).width(Length::Fill);
@@ -1374,7 +1356,6 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
         "Connect",
         "Pick a place. ewe Safe makes a key and shows you where to add it.",
         Vec::new(),
-        narrow,
     ));
     if cx.ssh.services.as_array().is_some_and(|a| !a.is_empty()) {
         body = body.push(connect::services_grid(
@@ -1410,7 +1391,6 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
         "Keys",
         "The private keys stay in ewe Safe. ssh asks ewe Safe each time it needs one.",
         key_actions,
-        narrow,
     ));
     let ks = keys(cx);
     if ks.is_empty() {
@@ -1427,7 +1407,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             ),
         )]));
     } else {
-        body = body.push(look::well(ks.into_iter().map(|k| key_row(st, cx, k, narrow)).collect()));
+        body = body.push(look::well(ks.into_iter().map(|k| key_row(st, cx, k)).collect()));
     }
 
     // 4. hosts
@@ -1442,7 +1422,6 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                 .on_press_maybe((!ro).then(|| m(Msg::HostAdd)))
                 .into(),
         ],
-        narrow,
     ));
     let hs = hosts(cx);
     if hs.is_empty() {
@@ -1459,7 +1438,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             ),
         )]));
     } else {
-        body = body.push(look::well(hs.into_iter().map(|h| host_row(st, cx, h, narrow)).collect()));
+        body = body.push(look::well(hs.into_iter().map(|h| host_row(st, h)).collect()));
     }
 
     // 5. your ewe computers (only with ewe-remote)
@@ -1469,7 +1448,6 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             "Your ewe computers",
             "Each computer has its own key. It stays on that computer, so you can lock out one computer alone.",
             Vec::new(),
-            narrow,
         ));
         let cs: Vec<&Value> = cx.ssh.remote["computers"].as_array().into_iter().flatten().collect();
         if cs.is_empty() {
@@ -1523,7 +1501,6 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             .on_press_maybe((!ro).then(|| m(Msg::OpenConnect(Connect::default()))))
             .into(),
         st.scrolled,
-        narrow,
     );
     let col = column![head, page].width(Length::Fill).height(Length::Fill);
     menu_at(col, open_menu(st, cx))
@@ -1603,7 +1580,7 @@ pub fn scene(_st: &mut State, cx: &mut Cx, scene: &str) -> Task<Message> {
     let tk = |x: T| m(Msg::Takeover(x));
     let gh = crate::demo::MOCK_SSH.to_string();
     // the SSH key list's scenes: SSH keys → New
-    if b.starts_with("ssh-key-new") {
+    if b.starts_with("ssh-key-new") && b != "ssh-key-new-sheet" {
         cx.ui.pick(Filter::kind(Kind::SshKey));
         let new = Message::Screen(ScreenMsg::Items(crate::screens::items::Msg::NewPressed));
         let file = k(K::Way("file".into()));

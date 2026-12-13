@@ -157,9 +157,9 @@ pub fn update(t: &mut State, cx: &mut Cx, msg: Msg) -> (Task<Message>, bool) {
             let plan = r.0;
             // keyboard first: the first passphrase field, else Move
             let focus = if arr(&plan, "needs_passphrase").is_empty() {
-                ewe::focus::to(move_id())
+                look::focus_in_sheet(move_id())
             } else {
-                ewe::focus::to(pass_id(0))
+                look::focus_in_sheet(pass_id(0))
             };
             t.plan = Some(plan);
             (focus, false)

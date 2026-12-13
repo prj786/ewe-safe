@@ -165,14 +165,10 @@ pub fn points<'a>(lines: Vec<(Option<&'a str>, String)>, tight: bool, class: Tex
 // ── the page ────────────────────────────────────────────────────────────
 
 /// `.ewe-headerbar--page.safe-pagehead`: the page title (22/28), its line,
-/// the action at the bottom right; a line under it once the page scrolled.
-pub fn page_head<'a>(
-    title: &'a str,
-    sub: &'a str,
-    action: Element<'a, Message>,
-    scrolled: bool,
-    narrow: bool,
-) -> Element<'a, Message> {
+/// the action at the bottom right — on the title's row at every width (the
+/// ≤ 640px wrap is the items app bar's); a line under it once the page
+/// scrolled.
+pub fn page_head<'a>(title: &'a str, sub: &'a str, action: Element<'a, Message>, scrolled: bool) -> Element<'a, Message> {
     let t = ewe::theme::tokens();
     let s = t.size;
     let titles = column![
@@ -180,20 +176,7 @@ pub fn page_head<'a>(
         md(sub).class(TextClass::Secondary)
     ]
     .width(Length::Fill);
-    let line: Element<'a, Message> = if narrow {
-        // ≤ 640px: the actions take a line of their own, at the end
-        column![
-            titles,
-            row![space().width(Length::Fill), action].align_y(Alignment::Center)
-        ]
-        .spacing(s.space_s)
-        .into()
-    } else {
-        row![titles, action]
-            .spacing(s.space_s)
-            .align_y(Alignment::End)
-            .into()
-    };
+    let line = row![titles, action].spacing(s.space_s).align_y(Alignment::End);
     let side = s.space_lg - s.space_s;
     let head = container(line).padding(Padding {
         top: s.space_md,
@@ -210,15 +193,10 @@ pub fn page_head<'a>(
 }
 
 /// `.ewe-section.safe-section`: the overline title and its line on the
-/// left, the actions at the bottom right (≤ 640px they take the next line,
-/// at the end); `space-md` above unless it is the first.
-pub fn section<'a>(
-    title: &'a str,
-    desc: &'a str,
-    actions: Vec<Element<'a, Message>>,
-    first: bool,
-    narrow: bool,
-) -> Element<'a, Message> {
+/// left, the actions at the bottom right (`.ewe-section` wraps only below
+/// `5 × control-md` of text, never at the widths the window gets); `space-md`
+/// above unless it is the first.
+pub fn section<'a>(title: &'a str, desc: &'a str, actions: Vec<Element<'a, Message>>, first: bool) -> Element<'a, Message> {
     let s = ewe::theme::tokens().size;
     // `.overline` in 0.5.3's own case: 11/14 semibold, `text-muted`
     let mut texts = column![xs(title).font(sans(Weight::Semibold)).class(TextClass::Muted)]
@@ -229,16 +207,6 @@ pub fn section<'a>(
     }
     let line: Element<'a, Message> = if actions.is_empty() {
         texts.into()
-    } else if narrow {
-        column![
-            texts,
-            row![
-                space().width(Length::Fill),
-                row(actions).spacing(s.space_s).align_y(Alignment::Center)
-            ]
-        ]
-        .spacing(s.space_s)
-        .into()
     } else {
         row![texts, row(actions).spacing(s.space_s).align_y(Alignment::Center)]
             .spacing(s.space_s)
@@ -273,42 +241,31 @@ pub fn tile<'a>(glyph: &'a str, tone: Option<Tone>) -> Element<'a, Message> {
 }
 
 /// A row (`.ewe-row`): the tile, the text, the trail; `top`: `.safe-row--top`
-/// (aligned to the top, `space-s` above and below). ≤ 640px a top row's
-/// trail goes under its text, at the end.
+/// (aligned to the top, `space-s` above and below; it folds its trail under
+/// the text only below `5 × control-md` of text, never at the widths the
+/// window gets).
 pub fn row_of<'a>(
     lead: Element<'a, Message>,
     text_col: Element<'a, Message>,
     trail: Vec<Element<'a, Message>>,
     top: bool,
-    narrow: bool,
 ) -> Element<'a, Message> {
     let s = ewe::theme::tokens().size;
     let gap = s.space_s + s.space_xs;
     let trail = row(trail).spacing(s.space_s).align_y(Alignment::Center);
     let pad_y = if top { s.space_s } else { s.space_xs };
-    let line: Element<'a, Message> = if top && narrow {
-        column![
-            row![lead, container(text_col).width(Length::Fill)]
-                .spacing(gap)
-                .align_y(Alignment::Start),
-            row![space().width(Length::Fill), trail]
-        ]
-        .spacing(s.space_s)
-        .into()
-    } else {
-        // iced has no min-height: a strut beside the row (spacing 0)
-        let inner = row![lead, container(text_col).width(Length::Fill), trail]
-            .spacing(gap)
-            .align_y(if top { Alignment::Start } else { Alignment::Center });
+    // iced has no min-height: a strut beside the row (spacing 0)
+    let inner = row![lead, container(text_col).width(Length::Fill), trail]
+        .spacing(gap)
+        .align_y(if top { Alignment::Start } else { Alignment::Center });
+    container(
         row![space().height(s.control_lg), inner]
             .spacing(0)
-            .align_y(Alignment::Center)
-            .into()
-    };
-    container(line)
-        .padding(Padding::from([pad_y, s.space_s]))
-        .width(Length::Fill)
-        .into()
+            .align_y(Alignment::Center),
+    )
+    .padding(Padding::from([pad_y, s.space_s]))
+    .width(Length::Fill)
+    .into()
 }
 
 /// A row's title (`.ewe-row__title`, wrapping on a page) and lines.
@@ -719,6 +676,14 @@ pub fn sheet<'a>(
 /// The foot's buttons pushed to the end, a ghost Back first when given.
 pub fn foot_button<'a>(words: &'a str, on: Option<Message>) -> Element<'a, Message> {
     button(words).variant(ewe::widget::Variant::Ghost).on_press_maybe(on).into()
+}
+
+/// Focus a control in a sheet. Not `ewe::focus::to`: its reveal scrolls the
+/// page under the scrim as if the sheet's field were in it (the page went
+/// back to its top when Add a host opened); a sheet's first field is in
+/// view anyway, and Tab inside the sheet reveals within the sheet.
+pub fn focus_in_sheet(id: ewe::iced::widget::Id) -> Task<Message> {
+    ewe::iced::advanced::widget::operate(ewe::iced::advanced::widget::operation::focusable::focus(id))
 }
 
 // ── Esc ─────────────────────────────────────────────────────────────────

@@ -1238,9 +1238,11 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                         ]
                         .into(),
                     );
-                    if let Some(test) = &c.test {
-                        body.push(test_alert(c, test, &name, server));
-                    }
+                    // the answer's place (an empty live region still takes its gap)
+                    body.push(match &c.test {
+                        Some(test) => test_alert(c, test, &name, server),
+                        None => space().width(Length::Fill).into(),
+                    });
                     if let Some(d) = &c.done {
                         let hint = s(d, "remote_hint");
                         if !hint.is_empty() {

@@ -246,7 +246,7 @@ pub fn view<'a>(st: &'a State, _cx: &'a Cx, a: &'a Approve) -> Element<'a, Messa
         head = head.push(
             kit::ty(Type::Mono, a.path.clone())
                 .class(TextClass::Primary)
-                .wrapping(ewe::iced::widget::text::Wrapping::Glyph)
+                .wrapping(ewe::iced::widget::text::Wrapping::WordOrGlyph)
                 .width(Length::Fill),
         );
     }
@@ -290,7 +290,11 @@ fn compact_shell<'a>(body: Element<'a, Message>) -> Element<'a, Message> {
         .spacing(s.space_md)
         .align_y(Alignment::Center),
     )
-    .padding(Padding::from([s.space_md, s.space_lg]))
+    // `.safe-compact` centres the body in `space-md` padding and lets a body
+    // taller than that run out over it, as much above as below
+    // (prompt-approve-all): centring in the whole height with no padding
+    // is the same, and never squeezes the buttons
+    .padding(Padding::from([0.0, s.space_lg]))
     .center_y(Length::Fill)
     .width(Length::Fill)
     .class(Container::Custom(Box::new(|_| {
