@@ -1053,7 +1053,13 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                     [10u64, 30, 90].map(|sec| Segment::new(sec, format!("{sec} s"))),
                     clear_after,
                 )
-                .size(ControlSize::Sm)
+                // ≤ 640 px a segmented control's items grow to `control-md`
+                // (app.css, so it can take a second line)
+                .size(if cx.tier().narrow {
+                    ControlSize::Md
+                } else {
+                    ControlSize::Sm
+                })
                 .on_change(|v| m(Msg::Set("clipboard_clear_seconds", json!(v)))),
             )
             .into(),
@@ -1248,7 +1254,15 @@ pub fn scene(_st: &mut State, cx: &mut Cx, scene: &str) -> Task<Message> {
         "settings-kit" => vec![m(Msg::Kit(true))],
         _ => vec![],
     };
-    look::steps(Duration::from_millis(700), Duration::from_millis(250), msgs) // ewe-lint: allow(raw-duration)
+    let scroll = msgs.iter().find_map(|x| match x {
+        Message::Screen(ScreenMsg::Settings(Msg::ScrollTo(n))) => Some(m(Msg::ScrollTo(n))),
+        Message::Screen(ScreenMsg::Settings(Msg::ScrollEnd)) => Some(m(Msg::ScrollEnd)),
+        _ => None,
+    });
+    Task::batch([
+        look::steps(Duration::from_millis(700), Duration::from_millis(250), msgs), // ewe-lint: allow(raw-duration)
+        scroll.map_or_else(Task::none, look::again),
+    ])
 }
 
 fn fail(error: &str, message: &str) -> Value {

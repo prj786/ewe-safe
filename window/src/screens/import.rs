@@ -218,7 +218,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             Task::none()
         }
         Msg::Run(dry) => {
-            if cx.busy.starts_with("import") || !ready(st) || cx.read_only() {
+            if cx.busy.starts_with("import") || !ready(st) {
                 return Task::none();
             }
             st.error.clear();
@@ -283,7 +283,13 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             }
             Task::none()
         }
-        Msg::FocusImport => ewe::focus::to(import_id()),
+        // the button is the page's last part: WebKit scrolled it into view
+        // with the focus; the end is the same place, and it holds while the
+        // report lays out
+        Msg::FocusImport => Task::batch([
+            ewe::focus::to(import_id()),
+            ewe::iced::widget::operation::snap_to_end(page_id()),
+        ]),
         Msg::Unreport => {
             st.report = None;
             Task::none()
@@ -538,10 +544,10 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             } else {
                 "A .csv file from 1Password".into()
             };
+            // a path has no space to break at: it ends in "…" (as 0.5.3's)
             parts.push(list([list_row(name.unwrap_or("No file chosen").to_string())
                 .description(desc)
                 .tile("file-down")
-                .wrap(true)
                 .trailing(
                     button("Choose file…")
                         .icon("folder-open")
@@ -648,7 +654,19 @@ pub fn scene(_st: &mut State, cx: &mut Cx, scene: &str) -> Task<Message> {
         "import-error-op" | "import-op-busy" => vec![op(), check()],
         _ => vec![],
     };
-    look::steps(Duration::from_millis(500), Duration::from_millis(250), msgs) // ewe-lint: allow(raw-duration)
+    // the report's end (where the focused Import button is) once more
+    let ends = matches!(
+        b,
+        "import-report" | "import-report-end" | "import-report-skip" | "import-importing"
+    );
+    Task::batch([
+        look::steps(Duration::from_millis(500), Duration::from_millis(250), msgs), // ewe-lint: allow(raw-duration)
+        if ends {
+            look::again(m(Msg::ScrollEnd))
+        } else {
+            Task::none()
+        },
+    ])
 }
 
 fn fail(error: &str, message: &str) -> Value {

@@ -767,7 +767,11 @@ Phase 2, the setup slice:
   finds the section's container (by id, on its own box — not the `space-md` above it, a CSS
   margin) and the page's scrollable (`content_bounds`), then `scroll_to` the difference
   (`screens/setup/look.rs::scroll_to_section`). Scene steps wait for the mount's answers first
-  (0.4–0.7 s after `Shot`; shoot with `SHOT_WAIT=4`).
+  (0.4–0.7 s after `Shot`; shoot with `SHOT_WAIT=5`). **A widget operation sent before the
+  window's first layout reaches nothing** (a debug build in a busy cage can take over a second to
+  lay out): a scene's scroll and focus are sent once more at 1.2, 2.2 and 3.2 s (`look::again`),
+  and the Import button's reveal is the page's end (`snap_to_end`, which holds while the report
+  lays out) beside its focus.
 - **The demo's tools answer the same for every scene** (`Demo::tool_answer`): `setup-place-signedout`
   replays the mount's "not signed in" in its scene; the keyring's mode, which a repair changes, sits
   in the demo's `[safe]` as `_demo_keyring` (only the demo's `cx.settings` ever holds it).
@@ -830,3 +834,21 @@ Built app-side for now (libewe stays at `0fa4886`):
   Esc → 1, `--approve` Esc → 1 with nothing printed); the root workspace's 318 tests pass
   unchanged. Every phase-1 scene (86 × 2 themes) beside 0.5.3: 3.3 % of pixels differ on average
   (text anti-aliasing). Measured (above). Phase 2 starts from the head of `feat/safe-libewe`.
+- 2026-12-13: phase 2, **the setup slice** on `safe/setup` (`.wt/safe-setup`): Setup (Welcome,
+  Place, Master password, Emergency Kit; Open the safe ewe.conf names or a `.kdbx`), Import (1PUX,
+  CSV, `op`; check first, import, Super+P) and Settings (every section) on libewe, in
+  `screens/setup.rs` (+ `setup/look.rs`, `setup/kit.rs`), `screens/import.rs`,
+  `screens/settings.rs`; the Emergency Kit prints through the portal (Known differences). Tests:
+  `tests/setup.rs` — 17 on the recording stand-in (the exact verbs and fields, each secret in its
+  one request, no secret in `{:?}`, the "type it again" check, busy guards, `[safe]` writes and
+  their failure), `ewe-conf set`'s argv through the window's own tool runner (a fake `ewe-conf`),
+  2 against a real sandboxed `ewe-safed` (create through Setup → lock → unlock → Change the
+  master password → the old one refused, the new one opens → a CSV import of made-up rows; open a
+  copied safe file through Setup, wrong then right) — plus unit tests for the kit's PDF and file,
+  the match, the settings' readings. Every setup/import/settings scene of `scenes.md` (74 × 2
+  themes, shot with `SHOT_WAIT=5`) beside 0.5.3: 4.8 % of pixels differ on average (text
+  anti-aliasing, a description that wraps one line earlier in a dialog); the surfaces, sizes and
+  positions line up at 1040, 900, 640 and 480. Merge notes: `window/Cargo.toml` gains `zbus`
+  (the kit's print; no new crate in the lock); `screens/setup/look.rs` holds the page parts the
+  ssh slice draws too (page head and body, sections, alerts, choice cards) — `parts::kit` at the
+  merge.

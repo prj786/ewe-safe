@@ -197,7 +197,11 @@ impl<'a> Choice<'a> {
         }
         let press = if dis { None } else { on_press };
         let b = iced_button(line)
-            .padding(Padding::from([s.space_s + s.space_xs, s.space_md]))
+            // CSS's 1px border takes room; iced's is drawn inside
+            .padding(Padding::from([
+                s.space_s + s.space_xs + t.shape.border_1,
+                s.space_md + t.shape.border_1,
+            ]))
             .width(Length::Fill)
             .on_press_maybe(press.clone())
             .class(if dis {
@@ -256,7 +260,11 @@ pub fn alert<'a>(
         ..Padding::ZERO
     });
     container(row![glyph, body].spacing(s.space_s).align_y(Alignment::Start))
-        .padding(Padding::from([s.space_s, s.space_s + s.space_xs]))
+        // the 1px border (transparent on a tone) takes room in CSS
+        .padding(Padding::from([
+            s.space_s + t.shape.border_1,
+            s.space_s + s.space_xs + t.shape.border_1,
+        ]))
         .width(Length::Fill)
         .class(Container::Alert(tone))
         .into()
@@ -477,7 +485,7 @@ pub fn stat<'a>(n: u64, label: &'a str) -> Element<'a, Message> {
         ]
         .spacing(s.space_xxs),
     )
-    .padding(s.space_s + s.space_xs)
+    .padding(s.space_s + s.space_xs + t.shape.border_1)
     .width(Length::Fill)
     .class(Container::custom(|th: &Theme| {
         let t = ewe::theme::tokens();
@@ -547,6 +555,15 @@ pub fn steps(wait: std::time::Duration, gap: std::time::Duration, msgs: Vec<Mess
             .enumerate()
             .map(|(i, m)| crate::app::after(wait + gap * i as u32, m)),
     )
+}
+
+/// A scene's scroll (or focus) once more at 1.2, 2.2 and 3.2 s: a widget
+/// operation sent before the window's first layout reaches nothing (a slow
+/// start in a busy cage), and the same scroll again changes nothing.
+pub fn again(m: Message) -> Task<Message> {
+    let s = std::time::Duration::from_millis(1200); // ewe-lint: allow(raw-duration)
+    let gap = std::time::Duration::from_millis(1000); // ewe-lint: allow(raw-duration)
+    steps(s, gap, vec![m.clone(), m.clone(), m])
 }
 
 // ── an overlay of our own (the Emergency Kit's dialog) ──────────────────

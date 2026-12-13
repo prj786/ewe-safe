@@ -190,7 +190,7 @@ pub fn paper<'a>(f: Facts) -> Element<'a, Message> {
     .spacing(s.space_md)
     .width(Length::Fill);
     container(body)
-        .padding(s.space_lg)
+        .padding(s.space_lg + t.shape.border_1)
         .width(Length::Fill)
         .class(Container::custom(|_| {
             let t = ewe::theme::tokens();

@@ -956,7 +956,15 @@ pub fn scene(st: &mut State, cx: &mut Cx, scene: &str) -> Task<Message> {
         ]),
         _ => {}
     }
-    look::steps(Duration::from_millis(400), Duration::from_millis(200), msgs) // ewe-lint: allow(raw-duration)
+    let ends = matches!(b, "setup-place-more" | "setup-kit-end");
+    Task::batch([
+        look::steps(Duration::from_millis(400), Duration::from_millis(200), msgs), // ewe-lint: allow(raw-duration)
+        if ends {
+            look::again(m(Msg::ScrollEnd))
+        } else {
+            Task::none()
+        },
+    ])
 }
 
 fn fail(error: &str, message: &str) -> Value {
