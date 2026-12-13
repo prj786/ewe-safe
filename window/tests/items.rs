@@ -710,6 +710,34 @@ fn confirm_prompt(tap: &Arc<Tap>, run: &mut Runner) -> safe_window::Safe {
 }
 
 #[test]
+fn a_status_in_confirm_keeps_what_is_typed_and_esc_wipes_it() {
+    let tap = Tap::unlocked();
+    let mut run = Runner::new();
+    let mut a = confirm_prompt(&tap, &mut run);
+    run.send(&mut a, cf(confirm::Msg::Input(Secret::new(NEW_PW.into()))));
+    // a status comes (another prompt's, the daemon back): the field stays
+    let epoch = a.cx.epoch;
+    run.send(
+        &mut a,
+        Message::Status(
+            epoch,
+            Reply(json!({"ok": true, "set_up": true, "locked": false})),
+        ),
+    );
+    run.settle(&mut a, STEP);
+    assert_eq!(a.screens.confirm.password.expose(), NEW_PW);
+    // Esc closes it: the field goes with it
+    run.send(&mut a, Message::Key(KeyAct::Escape));
+    run.settle(&mut a, STEP);
+    assert!(a.screens.confirm.password.is_empty());
+    assert_eq!(
+        prompt_outcome(&a.mode, a.answer.unwrap_or(NO_ANSWER), a.allowed),
+        (1, None)
+    );
+    assert_quiet(&a, &run, &[NEW_PW]);
+}
+
+#[test]
 fn confirm_exits_0_only_once_the_daemon_confirmed() {
     let tap = Tap::unlocked();
     let mut run = Runner::new();

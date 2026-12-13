@@ -230,11 +230,15 @@ impl Safe {
     fn forget(&mut self) {
         self.cx.items.clear();
         self.cx.deleted.clear();
-        // the lock screen's own field is not the open safe's: a status that
-        // says "locked" while someone types (a daemon back) keeps it
-        let typing = std::mem::take(&mut self.screens.unlock.password);
+        // the fields a password is typed into to *open* the safe (the lock
+        // screen, `--unlock`) or to confirm it's you (`--confirm`) are not
+        // the open safe's secrets: a status that comes while someone types
+        // (a daemon back, the prompt's own first status) keeps them
+        let unlocking = std::mem::take(&mut self.screens.unlock.password);
+        let confirming = std::mem::take(&mut self.screens.confirm.password);
         self.screens.forget();
-        self.screens.unlock.password = typing;
+        self.screens.unlock.password = unlocking;
+        self.screens.confirm.password = confirming;
     }
 
     fn on_event(&mut self, e: Event) -> Task<Message> {
