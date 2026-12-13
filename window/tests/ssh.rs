@@ -565,10 +565,10 @@ fn a_hosts_check_its_terminal_and_a_late_answer() {
     run.send(&mut a, s(S::Terminal("work".into())));
     run.send(&mut a, s(S::RemoteTerminal("a1b2c3d4e5f60718".into())));
     run.settle(&mut a, STEP);
-    assert_eq!(
-        *tap.tools.lock().unwrap(),
-        ["ssh_terminal", "remote_terminal"]
-    );
+    // the two run side by side: in either order
+    let mut tools = tap.tools.lock().unwrap().clone();
+    tools.sort();
+    assert_eq!(tools, ["remote_terminal", "ssh_terminal"]);
 }
 
 #[test]

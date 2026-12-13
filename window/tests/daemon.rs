@@ -267,8 +267,14 @@ fn the_back_end_against_a_real_daemon() {
     assert_eq!(wrong.error(), "wrong-key", "{wrong:?}");
     let right = rt.block_on(api.unlock(Secret::new(MASTER.into())));
     assert!(right.ok(), "{right:?}");
-    let unlocked = rx.recv_timeout(Duration::from_secs(10)).expect("unlocked");
-    assert_eq!(unlocked, Event::Safe(SafeEvent::Unlocked));
+    // the unlock's event (a `sync` or another may come first on a busy box)
+    loop {
+        match rx.recv_timeout(Duration::from_secs(10)).expect("unlocked") {
+            Event::Safe(SafeEvent::Unlocked) => break,
+            Event::Safe(SafeEvent::Locked(_)) => panic!("locked, not unlocked"),
+            _ => continue,
+        }
+    }
 
     // the list: the summary, never the password or the notes
     let list = rt.block_on(api.list(None, None, false));
