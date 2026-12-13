@@ -1,0 +1,78 @@
+# Safe's window on libewe (docs/SAFE-LIBEWE.md): its own Cargo project with
+# its own lock, outside the root workspace (which excludes window/), as app/
+# is: building and testing the daemon, the CLI and the store never needs a UI
+# toolkit. At the switch app/ goes and this stays.
+[workspace]
+
+[package]
+name = "ewe-safe-app-next"
+version = "0.5.3-beta"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/prj786/ewe-safe"
+rust-version = "1.90"
+description = "Safe, ewe's password manager: the window, on libewe"
+
+[lib]
+name = "safe_window"
+path = "src/lib.rs"
+
+# The binary = the main window's App::ID = its Wayland app id and its
+# single-instance bus name (org.ewe.ewe_safe_app_next) until the switch; the
+# compact prompts (`--unlock`, `--confirm`, `--approve`) are the same binary
+# with the app id `ewe-safe-unlock` and no single instance.
+[[bin]]
+name = "ewe-safe-app-next"
+path = "src/main.rs"
+
+[dependencies]
+libewe = { git = "https://github.com/prj786/libewe", rev = "0fa4886d8cf258ae1b685c9a046bfd515d5e91ac" }
+# docs/PROTOCOL.md v1: the same client the CLI and the Tauri window use
+safe-client = { path = "../crates/client" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# dates: an item's "Changed 12 Sep", the sync line's "2 min ago" (already in the
+# tree through libewe)
+jiff = "1"
+# a secret is wiped when the window drops it (src/secret.rs)
+zeroize = "1"
+# the daemon's calls are blocking: they run on tokio's blocking pool (iced
+# runs tasks on tokio already)
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+
+[dev-dependencies]
+libewe = { git = "https://github.com/prj786/libewe", rev = "0fa4886d8cf258ae1b685c9a046bfd515d5e91ac", features = ["test-utils"] }
+iced_runtime = "0.14"
+
+# iced's software renderer with libewe's fixes (the clip mask filled once per
+# clip, a shadow clipped to the damage, damage regions merged): libewe carries
+# the patched crate, and every app on libewe patches it the same way at the
+# rev it pins (ewe Files, Sync, Komble and Settings do the same); without it
+# toasts and menus darken frame by frame.
+[patch.crates-io]
+iced_tiny_skia = { git = "https://github.com/prj786/libewe", rev = "0fa4886d8cf258ae1b685c9a046bfd515d5e91ac" }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+panic = "abort"
+
+# The software renderer's pixel pipelines are the one hot loop (ewe Files
+# measured a scrolling list at 21 ms a frame at opt-level "s" and 9 ms at 3).
+[profile.release.package.tiny-skia]
+opt-level = 3
+[profile.release.package.tiny-skia-path]
+opt-level = 3
+[profile.release.package.iced_tiny_skia]
+opt-level = 3
+
+# Optimised but quick to link: shots and feel while developing (never for a
+# start-up or memory number — measure those with --release).
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+panic = "unwind"

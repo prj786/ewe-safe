@@ -11,9 +11,10 @@ members = [
     "crates/secrets",
 ]
 # the patched keepass-rs is a dependency, not ours to lint or format; the
-# window (app/src-tauri) is its own Cargo project, so building and testing
-# this workspace never needs webkit2gtk
-exclude = ["vendor", "app"]
+# window (app/src-tauri, and window/ — the libewe port, docs/SAFE-LIBEWE.md)
+# is its own Cargo project, so building and testing this workspace never
+# needs webkit2gtk or a UI toolkit
+exclude = ["vendor", "app", "window"]
 
 [workspace.package]
 version = "0.5.3-beta"

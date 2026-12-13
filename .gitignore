@@ -10,3 +10,5 @@ __pycache__/
 /app/dist/
 /app/src-tauri/target/
 /app/src-tauri/gen/
+# the libewe window (window/): its own Cargo project
+/window/target/
