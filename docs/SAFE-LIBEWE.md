@@ -1184,7 +1184,7 @@ renderer glitch below), `ewe-facts.json` (ewe-safe's window toolkit); `vault-che
   SSH key → a `[safe]` write through a fake ewe-conf, against a real sandboxed `ewe-safed`; the
   prompts as processes in a headless cage against it (`--unlock`, `--approve`, `--confirm`), plus
   `scripts/prompt-check.sh` and `tests/ssh.rs`'s real `--approve`: all pass. **Measured** (above,
-  a busy box). Tests: 48 unit, 33 flows, 6 secrets, 2 daemon, 1 e2e (+1 in a cage), 28 items,
-  21 setup, 26 ssh — fmt, clippy `-D warnings`, `cargo ewe lint` clean; the root workspace's tests
-  pass. Next: the lead's calls in "Phase 4: the switch — checklist", then the switch when the
+  a busy box). Tests: 48 unit, 33 flows, 6 secrets, 2 daemon, 28 items, 20 setup, 24 ssh,
+  1 e2e (161; the cage ones ignored, run by hand: all pass) — fmt, clippy `-D warnings`,
+  `cargo ewe lint` clean; the root workspace's 319 tests pass. Next: the lead's calls in "Phase 4: the switch — checklist", then the switch when the
   owner says.
