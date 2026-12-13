@@ -623,6 +623,26 @@ rule. A scene's switches are `demo::switches` (mock-shots.sh's query), its windo
 
 ## Measured
 
+**Phase 1, 2026-12-13** — `window/scripts/measure.sh` (headless cage 1280×720, Ewe Dark, a
+throwaway home, the stand-in daemon: a set-up, locked safe; every system tool refused), 1 warm-up
++ 7 runs each, back to back on a quiet box (load ≈ 3): the release build of `feat/safe-libewe`
+(fat LTO, opt-level "s", tiny-skia at 3, stripped: 15.4 MB, no WebKit) against the installed
+`/usr/bin/ewe-safe-app` 0.5.3-beta.
+
+| | 0.5.3 (Tauri + WebKitGTK) | ewe-safe-app-next (libewe, tiny-skia) |
+|---|---|---|
+| main window: first frame | 569 ms (524–603) | **153 ms** (142–181) |
+| main window: painted (the lock screen settled) | 671 ms | **175 ms** |
+| main window: PSS at +5 s | 207.2 MB (the app 88.6 + WebKitWebProcess 97.8 + WebKitNetworkProcess 14.5 + glycin-svg 6.3) | **19.7 MB** (one process) |
+| main window: RSS at +5 s | 502.9 MB | 26.9 MB |
+| `--unlock`: first frame | 510 ms | **166 ms** |
+| `--unlock`: typed keys land in the focused field | 619 ms (556–749) | **182 ms** (176–195) |
+| `--unlock`: PSS at +5 s | 205.8 MB | **19.7 MB** |
+
+The prompt's field is focused in its first frame with a field (`status` answered); the 16 ms
+between "first" and "typed" is the typist's 40 ms cadence and a grab. A run during the slices'
+builds (load ≈ 20) gave 445 / 503 ms for the same build: measure on a quiet box.
+
 - *(phase 0, a check that `measure.sh` works — not the measurement: 2 runs, a busy box)* the
   installed 0.5.3 `ewe-safe-app --unlock` with the stand-in daemon and `PERF_TYPE=1`: first frame
   ≈ 440 ms, painted ≈ 520 ms, typing lands from the first painted frame (the field is focused
@@ -733,17 +753,19 @@ Built app-side for now (libewe stays at `0fa4886`):
 
 - 2026-12-13: plan written; worktree `.wt/safe-libewe` (`feat/safe-libewe` from `v0.5.3-beta`
   = main `7027038`); phase 0 (ref) and phase 1 (foundation) started.
-- 2026-12-13: phase 1 (foundation) on `feat/safe-libewe`: `window/` builds (debug, release,
-  `fast`), fmt / clippy `-D warnings` / `cargo ewe lint` clean; the back end (every verb typed),
-  the secret type, the main window (rail, list incl. virtual, detail of every kind with reveal,
-  copy, the one-time code, open URL, trash/restore, remove passkey), the in-window and compact
-  unlock (fail closed), the events, toasts, single instance + hand-over, `--version`, the
-  demo's scenes under the ref's names; placeholders registered for the three slices. Tests:
-  31 unit, 32 flow, 6 secrets, 2 against a real sandboxed `ewe-safed`;
-  `scripts/prompt-check.sh` on the real process. Phase 2 can start from the merge commit after
-  this line (see "Phase 2: the split").
 - 2026-12-13: phase 0 done on `safe/ref`: the contract inventory (above; the compact prompts exit
   0 when the compositor closes them, so `--approve` fails open — fix in the port), 272 scenes ×
   2 themes = 544 reference shots of 0.5.3 (scratch, not committed), `window/scripts/`
   (`mock-shot.py`, `mock-shots.sh`, `vite.mock.config.mjs`, `scenes.md`, `side.py`, `measure.sh`
   with a stand-in daemon and the prompt's time to typing).
+- 2026-12-13: phase 1 (foundation) on `feat/safe-libewe`: `window/` builds (debug and release),
+  fmt / clippy `-D warnings` / `cargo ewe lint` clean; the back end (every verb typed),
+  the secret type, the main window (rail, list incl. virtual, detail of every kind with reveal,
+  copy, the one-time code, open URL, trash/restore, remove passkey), the in-window and compact
+  unlock (fail closed), the events, toasts, single instance + hand-over, `--version`, the
+  demo's scenes under the ref's names; placeholders registered for the three slices. Tests:
+  31 unit, 33 flow, 6 secrets, 2 against a real sandboxed `ewe-safed`;
+  `scripts/prompt-check.sh` on the real process (right password + Enter → 0, wrong then Esc → 1,
+  Esc → 1, `--approve` Esc → 1 with nothing printed); the root workspace's 318 tests pass
+  unchanged. Every phase-1 scene (86 × 2 themes) beside 0.5.3: 3.3 % of pixels differ on average
+  (text anti-aliasing). Measured (above). Phase 2 starts from the head of `feat/safe-libewe`.
