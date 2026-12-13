@@ -23,7 +23,7 @@ use std::cell::Cell;
 use std::time::Duration;
 
 use ewe::iced::font::Weight;
-use ewe::iced::widget::{Id, column, row, span, text};
+use ewe::iced::widget::{Id, column, container, row, span, text};
 use ewe::iced::Pixels;
 use ewe::prelude::*;
 use ewe::theme::Text as TextClass;
@@ -89,17 +89,61 @@ pub fn deny_id() -> Id {
 }
 
 /// "Allow ssh (from git) to use GitHub key for github.com?" — the names in
-/// semibold; `once`: "Allow SSH keys until this computer turns off?".
+/// semibold; `once`: "Allow SSH keys until this computer turns off?". The
+/// names fit the question in [`lines`] lines ([`names`]).
 pub fn question(a: &Approve) -> String {
     if a.once {
         return "Allow SSH keys until this computer turns off?".into();
     }
-    let host = if a.host.is_empty() {
+    let (app, key, host) = names(a, lines(a));
+    let host = if host.is_empty() {
         String::new()
     } else {
-        format!(" for {}", a.host)
+        format!(" for {host}")
     };
-    format!("Allow {} to use {}{host}?", app_of(a), key_of(a))
+    format!("Allow {app} to use {key}{host}?")
+}
+
+/// The question's lines at most: three, or two when both warnings show —
+/// with the paths (two lines at most), the warnings, the countdown and the
+/// buttons it always fits the 200 px that hyprland.lua gives the prompt.
+pub fn lines(a: &Approve) -> usize {
+    if a.forwarded && !a.system { 2 } else { 3 }
+}
+
+/// Characters of the question one line holds (`h3`, 18 px, in the prompt's
+/// 432 px of body: Geist runs ~10 px a character), kept a little short.
+const PER_LINE: usize = 38;
+/// A name is never shortened below this.
+const NAME_MIN: usize = 12;
+
+/// The app, the key and the host as the question shows them: each already
+/// one clean line of at most `launch::NAME_MAX` characters (`launch::clean`),
+/// then the longest shortened ("…") until the sentence fits `lines` lines.
+pub fn names(a: &Approve, lines: usize) -> (String, String, String) {
+    use crate::launch::{NAME_MAX, clean};
+    // clean again: an `Approve` made anywhere but `Launch::parse` shows as safely
+    let mut v = [
+        clean(app_of(a), NAME_MAX),
+        clean(key_of(a), NAME_MAX),
+        clean(&a.host, NAME_MAX),
+    ];
+    let fixed = "Allow  to use ?".len() + if a.host.is_empty() { 0 } else { " for ".len() };
+    let budget = (lines * PER_LINE).saturating_sub(fixed);
+    loop {
+        let len = |s: &String| s.chars().count();
+        let total: usize = v.iter().map(len).sum();
+        let Some((i, n)) = v.iter().map(len).enumerate().max_by_key(|(_, n)| *n) else {
+            break;
+        };
+        if total <= budget || n <= NAME_MIN {
+            break;
+        }
+        let to = n.saturating_sub(total - budget).max(NAME_MIN);
+        v[i] = crate::launch::cut(&v[i], to);
+    }
+    let [app, key, host] = v;
+    (app, key, host)
 }
 
 /// The props' defaults (Approve.svelte): a prompt without its environment
@@ -223,15 +267,16 @@ pub fn view<'a>(st: &'a State, _cx: &'a Cx, a: &'a Approve) -> Element<'a, Messa
             .width(Length::Fill)
             .into()
     } else {
+        let (app, key, host) = names(a, lines(a));
         let mut spans: Vec<ewe::iced::widget::text::Span<'a, ()>> = vec![
             span("Allow ").font(medium),
-            span(app_of(a).to_string()).font(strong),
+            span(app).font(strong),
             span(" to use ").font(medium),
-            span(key_of(a).to_string()).font(strong),
+            span(key).font(strong),
         ];
-        if !a.host.is_empty() {
+        if !host.is_empty() {
             spans.push(span(" for ").font(medium));
-            spans.push(span(a.host.clone()).font(strong));
+            spans.push(span(host).font(strong));
         }
         spans.push(span("?").font(medium));
         rich_text(spans)
@@ -241,13 +286,26 @@ pub fn view<'a>(st: &'a State, _cx: &'a Cx, a: &'a Approve) -> Element<'a, Messa
             .width(Length::Fill)
             .into()
     };
+    // the question and the paths never take more than their lines (wide
+    // glyphs could still run over the character budget): the warnings,
+    // the countdown and the buttons always show
+    let title = container(title)
+        .max_height(lines(a) as f32 * h3.line_height)
+        .clip(true)
+        .width(Length::Fill);
     let mut head = column![title].spacing(s.space_xs).width(Length::Fill);
     if !a.path.is_empty() {
+        let mono = Type::Mono.style();
         head = head.push(
-            kit::ty(Type::Mono, a.path.clone())
-                .class(TextClass::Primary)
-                .wrapping(ewe::iced::widget::text::Wrapping::WordOrGlyph)
-                .width(Length::Fill),
+            container(
+                kit::ty(Type::Mono, a.path.clone())
+                    .class(TextClass::Primary)
+                    .wrapping(ewe::iced::widget::text::Wrapping::WordOrGlyph)
+                    .width(Length::Fill),
+            )
+            .max_height(2.0 * mono.line_height)
+            .clip(true)
+            .width(Length::Fill),
         );
     }
     if a.forwarded {

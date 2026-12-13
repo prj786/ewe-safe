@@ -16,7 +16,13 @@
 //! - `--shot=<scene>` (+ `--shot-width=`, `--shot-height=`) is a screenshot
 //!   scene on the demo's answers.
 
-/// The SSH agent's question, from the daemon's environment.
+/// The SSH agent's question, from the daemon's environment. Every name in
+/// it comes from outside — the key's title from the safe file (imported or
+/// synced: anyone's), the app's label from process names, the host from the
+/// request — so each is [`clean`]ed and bounded as it is read: one line,
+/// no control or direction-changing characters, at most [`NAME_MAX`] (the
+/// path [`PATH_MAX`]) characters, so the question can't hide the paths,
+/// the warnings or the countdown in a 560 × 200 window that can't grow.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Approve {
     pub app: String,
@@ -59,6 +65,68 @@ pub enum Mode {
     Approve(Approve),
 }
 
+/// At most this many characters of a name in `--approve`'s question (the
+/// app, the key, the host); the question shortens them further to fit.
+pub const NAME_MAX: usize = 64;
+/// At most this many characters of `--approve`'s paths line.
+pub const PATH_MAX: usize = 160;
+
+/// A name from outside as one plain line: control characters, line and
+/// paragraph breaks become spaces, runs of white space one space; the
+/// characters that change the direction of text (the bidi embeddings,
+/// overrides, isolates and marks, U+061C) become a visible U+FFFD, so a
+/// spoof shows; zero-width and other invisible format characters go; then
+/// at most `max` characters, the last "…" when cut.
+pub fn clean(s: &str, max: usize) -> String {
+    let mut out = String::with_capacity(s.len().min(max * 4));
+    let mut space = false;
+    for c in s.chars() {
+        let c = match c {
+            // bidi: LRE RLE PDF LRO RLO, LRI RLI FSI PDI, LRM RLM, ALM
+            '\u{202A}'..='\u{202E}'
+            | '\u{2066}'..='\u{2069}'
+            | '\u{200E}'
+            | '\u{200F}'
+            | '\u{061C}' => Some('\u{FFFD}'),
+            // invisible: zero-width space and joiners, word joiner and the
+            // invisible operators, deprecated format controls, BOM,
+            // interlinear annotations, soft hyphen, Mongolian vowel
+            // separator, the tag characters
+            '\u{200B}'..='\u{200D}'
+            | '\u{2060}'..='\u{2064}'
+            | '\u{206A}'..='\u{206F}'
+            | '\u{FEFF}'
+            | '\u{FFF9}'..='\u{FFFB}'
+            | '\u{00AD}'
+            | '\u{180E}'
+            | '\u{E0000}'..='\u{E007F}' => None,
+            c if c.is_control() || c.is_whitespace() => Some(' '),
+            c => Some(c),
+        };
+        match c {
+            Some(' ') => space = !out.is_empty(),
+            Some(c) => {
+                if space {
+                    out.push(' ');
+                    space = false;
+                }
+                out.push(c);
+            }
+            None => {}
+        }
+    }
+    cut(&out, max)
+}
+
+/// At most `max` characters, the last one "…" when it was longer.
+pub fn cut(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        return s.to_string();
+    }
+    let kept: String = s.chars().take(max.saturating_sub(1)).collect();
+    format!("{}…", kept.trim_end())
+}
+
 impl Launch {
     /// The arguments after the program name, with `env` for the approve
     /// question's variables.
@@ -73,17 +141,17 @@ impl Launch {
                 "--unlock" => l.unlock = true,
                 "--approve" => {
                     l.approve = Some(Approve {
-                        app: env("EWE_SAFE_APPROVE_APP"),
-                        key: env("EWE_SAFE_APPROVE_KEY"),
-                        path: env("EWE_SAFE_APPROVE_PATH"),
+                        app: clean(&env("EWE_SAFE_APPROVE_APP"), NAME_MAX),
+                        key: clean(&env("EWE_SAFE_APPROVE_KEY"), NAME_MAX),
+                        path: clean(&env("EWE_SAFE_APPROVE_PATH"), PATH_MAX),
                         system: env("EWE_SAFE_APPROVE_SYSTEM") == "1",
-                        host: env("EWE_SAFE_APPROVE_HOST"),
+                        host: clean(&env("EWE_SAFE_APPROVE_HOST"), NAME_MAX),
                         forwarded: env("EWE_SAFE_APPROVE_FORWARDED") == "1",
                         once: env("EWE_SAFE_APPROVE_ONCE") == "1",
                     });
                 }
                 "--confirm" => confirm = true,
-                "--reason" => reason = it.next().filter(|r| r.len() <= 200).cloned(),
+                "--reason" => reason = it.next().filter(|r| r.len() <= 200).map(|r| clean(r, 200)),
                 "--new" => l.new = true,
                 "--import" => l.import = true,
                 "--ssh" => l.ssh = true,
@@ -168,6 +236,39 @@ mod tests {
                 .as_deref(),
             Some("")
         );
+    }
+
+    #[test]
+    fn approves_names_are_one_bounded_line_with_no_hidden_turns() {
+        let raw = vec!["--approve".to_string()];
+        let rlo = "ssh \u{202E}tig morf\u{202C} (from git)";
+        let title = format!("GitHub key\n\n{}", "line\r\n".repeat(1000));
+        let l = Launch::parse_with(&raw, |k| match k {
+            "EWE_SAFE_APPROVE_APP" => rlo.into(),
+            "EWE_SAFE_APPROVE_KEY" => title.clone(),
+            "EWE_SAFE_APPROVE_HOST" => "git\u{200B}hub.com\u{2066}".into(),
+            "EWE_SAFE_APPROVE_PATH" => {
+                format!("/usr/bin/ssh\tstarted by /usr/bin/git{}", "x".repeat(400))
+            }
+            _ => String::new(),
+        });
+        let a = l.approve.unwrap();
+        // the override shows, nothing turns the text around
+        assert_eq!(a.app, "ssh \u{FFFD}tig morf\u{FFFD} (from git)");
+        assert_eq!(a.host, "github.com\u{FFFD}");
+        // 5 kB over many lines: one line, cut with "…"
+        assert!(title.len() > 5000);
+        assert!(a.key.chars().count() <= NAME_MAX);
+        assert!(a.key.starts_with("GitHub key line line") && a.key.ends_with('…'));
+        assert!(a.path.chars().count() <= PATH_MAX);
+        assert!(a.path.starts_with("/usr/bin/ssh started by") && a.path.ends_with('…'));
+        for s in [&a.app, &a.key, &a.host, &a.path] {
+            assert!(!s.chars().any(|c| c.is_control()), "{s:?}");
+        }
+        // what the daemon sends today stays as it is
+        assert_eq!(clean("ssh (from git)", NAME_MAX), "ssh (from git)");
+        assert_eq!(clean("  GitHub   key ", NAME_MAX), "GitHub key");
+        assert_eq!(cut("abcdef", 4), "abc…");
     }
 
     #[test]

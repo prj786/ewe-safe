@@ -294,6 +294,105 @@ fn the_approve_prompt_names_what_asks_and_warns() {
     );
 }
 
+#[test]
+fn untrusted_names_never_push_the_warnings_or_the_buttons_out_of_view() {
+    // the key's title comes from the safe file (an import, a synced file:
+    // anyone's), the app's label from process names: a 5 kB title over
+    // many lines and an app name with a right-to-left override
+    let title = format!(
+        "GitHub key\n{}",
+        "a very long line of a title\n".repeat(200)
+    );
+    assert!(title.len() > 5000);
+    let raw = vec!["--approve".to_string()];
+    let launch = Launch::parse_with(&raw, |k| match k {
+        "EWE_SAFE_APPROVE_APP" => "ssh \u{202E}tig morf\u{202C}".into(),
+        "EWE_SAFE_APPROVE_KEY" => title.clone(),
+        "EWE_SAFE_APPROVE_PATH" => format!("/home/sam/.local/bin/ssh{}", "/x".repeat(500)),
+        "EWE_SAFE_APPROVE_HOST" => "github.com".repeat(20),
+        "EWE_SAFE_APPROVE_FORWARDED" => "1".into(),
+        _ => String::new(),
+    });
+    let ap = launch.approve.clone().unwrap();
+    // no override, no line break reaches the window
+    let q = approve::question(&ap);
+    assert!(!q.contains('\u{202E}') && !q.contains('\n'), "{q:?}");
+    assert!(q.contains('\u{FFFD}') && q.contains('…'), "{q:?}");
+    assert!(
+        q.chars().count() <= 2 * 38 + 2,
+        "{} chars: {q}",
+        q.chars().count()
+    );
+    in_view(launch, &q);
+    // an Approve made by hand, the names raw: the view holds the line too
+    let raw = Approve {
+        app: "ssh \u{202E}tig morf\u{202C}".into(),
+        key: title,
+        path: format!("/home/sam/.local/bin/ssh{}", "/x\n".repeat(500)),
+        host: "github.com\n".repeat(20),
+        system: false,
+        forwarded: true,
+        once: false,
+    };
+    let q = approve::question(&raw);
+    assert!(!q.contains('\u{202E}') && !q.contains('\n'), "{q:?}");
+    in_view(
+        Launch {
+            approve: Some(raw),
+            ..Launch::default()
+        },
+        &q,
+    );
+}
+
+/// The `--approve` prompt for `launch` at 560 × 200: the question `q`, the
+/// warnings, the countdown and the buttons each whole and in the window.
+fn in_view(launch: Launch, q: &str) {
+    let tap = Tap::unlocked();
+    let mut run = Runner::new();
+    let a = started_with(&tap, &mut run, launch);
+    let p = safe_window::Prompt(a);
+    let core = ewe::test::core_sized::<safe_window::Prompt>(ewe::iced::Size::new(560.0, 200.0));
+    let mut ui = ewe::test::dark().app(&p, &core);
+    let whole = |t: &ewe::iced::Rectangle, v: Option<ewe::iced::Rectangle>| {
+        v.is_some_and(|v| (v.height - t.height).abs() < 0.5 && (v.y - t.y).abs() < 0.5)
+    };
+    // the question, whole and in the window (its top too)
+    let qt = ui.raw().find(q).expect("the question");
+    let qb = qt.bounds();
+    assert!(
+        qb.y >= 0.0 && whole(&qb, qt.visible_bounds()),
+        "the question runs out of view: {qb:?}"
+    );
+    // then each line under it, whole, one under the other (none squeezed
+    // away), the buttons last, all inside the 200 px
+    let mut below = qb.y + qb.height;
+    for words in [
+        "Through a forwarded connection: the key is used from another computer.",
+        "Not a system app. Allow it only if you started it yourself.",
+        "No answer is a Deny, in 60 s.",
+        "Deny",
+    ] {
+        let t = ui
+            .raw()
+            .find(words)
+            .unwrap_or_else(|e| panic!("{words}: {e:?}"));
+        let b = t.bounds();
+        assert!(
+            b.height >= 10.0
+                && whole(&b, t.visible_bounds())
+                && b.y >= below
+                && b.y + b.height <= 200.0
+                && b.x + b.width <= 560.0,
+            "{words} is out of view: {b:?} (visible {:?}, below {below})",
+            t.visible_bounds()
+        );
+        below = b.y + b.height;
+    }
+    let allow = ui.raw().find("Allow").expect("Allow");
+    assert!(whole(&allow.bounds(), allow.visible_bounds()));
+}
+
 // ── the page ────────────────────────────────────────────────────────────
 
 #[test]
