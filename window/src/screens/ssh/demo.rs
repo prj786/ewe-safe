@@ -619,9 +619,9 @@ pub fn scene_flags(b: &str) -> Flags {
         "ssh-gate-1password" | "ssh-takeover" | "ssh-takeover-moving" | "ssh-takeover-done" => {
             f.gate = "1password".into()
         }
-        "ssh-gate-good" | "ssh-takeover-nothing" | "ssh-gate-menu" | "ssh-turn-off" => {
-            f.gate = "good".into()
-        }
+        // item-ssh-key-agent: `gate=good` (the key files are in the safe too)
+        "ssh-gate-good" | "ssh-takeover-nothing" | "ssh-gate-menu" | "ssh-turn-off"
+        | "item-ssh-key-agent" => f.gate = "good".into(),
         "ssh-gate-problem" => f.gate = "problem".into(),
         "ssh-confirm-never" => {
             f.gate = "good".into();
@@ -648,7 +648,9 @@ pub fn scene_flags(b: &str) -> Flags {
 /// The demo set up for one of the slice's scenes: unlocked (`$U`), the
 /// switches, the key files in the safe once all is good, a call held.
 pub fn scene_data(d: &mut Demo, b: &str) {
-    if !ours(b) {
+    // the page's scenes, and an SSH key's with the agent on (its query's
+    // `gate=good`: the mock's gate, its key files in the safe)
+    if !ours(b) && b != "item-ssh-key-agent" {
         return;
     }
     let f = scene_flags(b);
