@@ -125,7 +125,12 @@ pub struct Safe {
     /// `--approve` was allowed (`Message::Allow`).
     pub allowed: bool,
     paint_pending: bool,
+    /// A shot's toasts: when their clock first ticked.
+    toast_clock: Option<std::time::Instant>,
 }
+
+/// How long a shot lets a toast's clock run (its entrance) before it holds.
+const TOAST_HOLD: Duration = Duration::from_millis(1200); // ewe-lint: allow(raw-duration)
 
 impl Safe {
     /// The window over `api`, no task run yet (tests build it this way).
@@ -141,6 +146,7 @@ impl Safe {
             answer: None,
             allowed: false,
             paint_pending: true,
+            toast_clock: None,
         }
     }
 
@@ -344,10 +350,22 @@ impl Safe {
             }
             Message::Screen(m) => self.screens.update(&mut self.cx, m),
             Message::Activated(l) => self.follow(&l),
-            Message::Toast(e) => match self.cx.toasts.update(e) {
-                Some(m) => Task::done(m),
-                None => Task::none(),
-            },
+            Message::Toast(e) => {
+                // a shot holds a toast once it has come in (the reference
+                // shooter froze the toasts' timers; libewe's toasts have no
+                // hold): their clock stops TOAST_HOLD after its first tick
+                let e = match e {
+                    ToastEvent::Tick(at) if self.cx.still => {
+                        let from = *self.toast_clock.get_or_insert(at);
+                        ToastEvent::Tick(at.min(from + TOAST_HOLD))
+                    }
+                    e => e,
+                };
+                match self.cx.toasts.update(e) {
+                    Some(m) => Task::done(m),
+                    None => Task::none(),
+                }
+            }
             Message::Key(k) => crate::screens::key(self, k),
             Message::Typed(s) => crate::screens::typed(self, s.0),
             Message::Quit(_) if self.answer.is_some() => Task::none(),

@@ -1495,17 +1495,26 @@ fn open_menu<'a>(st: &'a State, cx: &'a Cx) -> Option<(MenuAt, ewe::widget::menu
 
 // ── scenes ──────────────────────────────────────────────────────────────
 
-/// Steps 100 ms apart (the reference shots ran theirs 0.6 s apart; the
-/// demo answers at once, so these are shorter and the shot settles in time).
+/// Steps 300 ms apart (the reference shots ran theirs 0.6 s apart; the
+/// demo answers at once, but a busy cage lays the window out late: a step
+/// before the page's answers or its first layout reaches nothing).
 fn steps(list: Vec<Message>) -> Task<Message> {
-    let gap = Duration::from_millis(100); // ewe-lint: allow(raw-duration)
+    let gap = Duration::from_millis(300); // ewe-lint: allow(raw-duration)
     crate::demo::steps(gap, gap, list)
 }
 
-/// The page's own scenes' steps, from 200 ms (the page's first answers in).
+/// The page's own scenes' steps, from 400 ms (the page's first answers in);
+/// a scroll is sent once more later (`demo::again`), as Settings' are.
 fn page_steps(list: Vec<Message>) -> Task<Message> {
-    let gap = Duration::from_millis(100); // ewe-lint: allow(raw-duration)
-    crate::demo::steps(gap * 2, gap, list)
+    let gap = Duration::from_millis(300); // ewe-lint: allow(raw-duration)
+    let scroll = list
+        .iter()
+        .find(|m| matches!(m, Message::Screen(ScreenMsg::Ssh(Msg::ScrollTo(_) | Msg::ScrollEnd))))
+        .cloned();
+    crate::screens::batch([
+        crate::demo::steps(gap + Duration::from_millis(100), gap, list), // ewe-lint: allow(raw-duration)
+        scroll.map_or_else(Task::none, crate::demo::again),
+    ])
 }
 
 /// What the reference shot clicked and typed (mock-shots.sh's steps).
