@@ -1131,13 +1131,58 @@ fn finish(mut child: Child, wait: Duration) -> Option<std::process::ExitStatus> 
     }
 }
 
+/// The Safe window's `--approve` prompt said Allow: it printed the line
+/// `allow` and exited 0. Fail closed — anything else is Deny: a non-zero
+/// exit, no answer in `wait`, exit 0 without the line (a window the
+/// compositor closed ended Tauri's process with 0 in 0.5.3 and earlier). The
+/// line is read on a thread while the prompt runs; once it has exited the
+/// daemon waits at most [`ANSWER_GRACE`] for it, so a helper process that
+/// kept the pipe open can never hold the agent.
+fn window_allowed(mut c: Command, wait: Duration) -> bool {
+    let Ok(mut child) = c.stdout(Stdio::piped()).spawn() else {
+        return false;
+    };
+    let (tx, rx) = std::sync::mpsc::channel();
+    if let Some(mut out) = child.stdout.take() {
+        std::thread::spawn(move || {
+            let mut buf = [0u8; 64];
+            let mut got = Vec::new();
+            while got.len() < buf.len() && !got.contains(&b'\n') {
+                match out.read(&mut buf[got.len()..]) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => got.extend_from_slice(&buf[got.len()..got.len() + n]),
+                }
+            }
+            let _ = tx.send(got);
+        });
+    }
+    let Some(status) = finish(child, wait) else {
+        return false;
+    };
+    let said = rx.recv_timeout(ANSWER_GRACE).unwrap_or_default();
+    said_allow(status.success(), &said)
+}
+
+/// How long the daemon waits for the prompt's `allow` line once the prompt
+/// has exited (it is written before the exit, so this only covers the read).
+const ANSWER_GRACE: Duration = Duration::from_millis(500);
+
+/// Allow only on exit 0 AND the first line `allow` (nothing else on it).
+fn said_allow(success: bool, stdout: &[u8]) -> bool {
+    let first = stdout.split(|b| *b == b'\n').next().unwrap_or_default();
+    success && first.strip_suffix(b"\r").unwrap_or(first) == b"allow"
+}
+
 /// "Allow `app` to use `key`?" — yes only on an explicit allow. The
 /// prompt shows the full paths too, and says when a program is not a
 /// system one: a same-uid program can take any name.
 ///
 /// - `EWE_SAFE_APPROVE_CMD` (tests, or a user's own prompt): `sh -c`;
 ///   exit 0 is Allow.
-/// - the Safe window's prompt, `ewe-safe-app --approve`: exit 0 is Allow.
+/// - the Safe window's prompt, `ewe-safe-app --approve`: Allow is the line
+///   `allow` on its stdout AND exit 0 ([`window_allowed`]); exit 0 alone is
+///   Deny (until 0.5.4 it was Allow, and a prompt the compositor closed —
+///   Super+Q — ended with 0).
 /// - else a notification with an Allow action (`notify-send --wait`):
 ///   ewe's notification server runs the default action on a click; closing
 ///   it, or no click in time, is Deny.
@@ -1186,7 +1231,7 @@ fn ask(paths: &Paths, peer: &Peer, key: &str, dest: &Dest, once: bool) -> bool {
         return answered(prompt(OsStr::new("sh"), &["-c", &cmd], &env));
     }
     if let Some(app_bin) = on_path("ewe-safe-app") {
-        return answered(prompt(app_bin.as_os_str(), &["--approve"], &env));
+        return window_allowed(prompt(app_bin.as_os_str(), &["--approve"], &env), wait);
     }
     if let Some(notify) = on_path("notify-send") {
         let expire = format!("--expire-time={}", wait.as_millis());
@@ -1430,6 +1475,63 @@ fn destination(binds: &[Bind]) -> Dest {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sh(script: &str) -> Command {
+        let mut c = Command::new("sh");
+        c.args(["-c", script]);
+        c
+    }
+
+    #[test]
+    fn the_window_allows_only_with_the_line_and_exit_zero() {
+        assert!(said_allow(true, b"allow\n"));
+        assert!(said_allow(true, b"allow\r\n"));
+        assert!(said_allow(true, b"allow"));
+        assert!(!said_allow(false, b"allow\n"), "a failed exit is Deny");
+        assert!(
+            !said_allow(true, b""),
+            "exit 0 alone is Deny (a closed window)"
+        );
+        assert!(!said_allow(true, b"allowed\n"));
+        assert!(!said_allow(true, b" allow\n"));
+        assert!(
+            !said_allow(true, b"deny\nallow\n"),
+            "only the first line counts"
+        );
+    }
+
+    #[test]
+    fn a_window_closed_by_the_compositor_is_deny() {
+        let wait = Duration::from_secs(5);
+        // 0.5.3's prompt, closed with Super+Q: exit 0, nothing printed
+        assert!(!window_allowed(sh("exit 0"), wait));
+        assert!(!window_allowed(sh("echo allow; exit 1"), wait));
+        assert!(window_allowed(sh("echo allow"), wait));
+    }
+
+    #[test]
+    fn a_helper_holding_the_pipe_cannot_hold_the_agent() {
+        let wait = Duration::from_secs(5);
+        let start = Instant::now();
+        // a leftover child keeps stdout open after the prompt exited
+        assert!(!window_allowed(sh("sleep 3 & exit 0"), wait));
+        assert!(window_allowed(sh("sleep 3 & echo allow"), wait));
+        assert!(
+            start.elapsed() < Duration::from_secs(2),
+            "took {:?}",
+            start.elapsed()
+        );
+    }
+
+    #[test]
+    fn no_answer_in_time_is_deny() {
+        let start = Instant::now();
+        assert!(!window_allowed(
+            sh("sleep 3; echo allow"),
+            Duration::from_millis(300)
+        ));
+        assert!(start.elapsed() < Duration::from_secs(2));
+    }
 
     /// A session-bind built the way OpenSSH builds it, signed by a host key.
     fn bind_msg(host: &keys::KeyFile, sid: &[u8], forwarding: bool, tamper: bool) -> Vec<u8> {
