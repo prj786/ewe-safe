@@ -84,7 +84,9 @@ window/             the libewe window: its own Cargo project and lock; package +
                     scene of scenes.md in both themes); from safe/ref: mock-shots.sh, mock-shot.py,
                     scenes.md, side.py, measure.sh
   src/              see "Architecture" (below)
-  tests/            common/ (Tap, Runner), flows.rs, secrets.rs, daemon.rs (a real sandboxed daemon)
+  tests/            common/ (Tap, Runner), flows.rs, secrets.rs, daemon.rs (a real sandboxed daemon);
+                    the slices' items.rs, ssh.rs, setup.rs; phase 3's e2e.rs (one session end to end
+                    against a real sandboxed daemon; the prompts as processes in a headless cage)
 app/                0.5.3's Tauri window, unchanged (builds and tests as before) until the switch
 ```
 
@@ -168,8 +170,11 @@ opened", App.svelte).
   unlock), the detail's `Shown`/`Otp`/`Revealed` the opening's number and the reveal's number; a
   dropped `Secret` is wiped.
 - **The clipboard is the daemon's**: `copy` sends `id`, `field`, `clear_after`, `wayland_display`; the
-  window never writes the clipboard (no `iced::clipboard::write` anywhere) and its text is not
-  selectable (0.5.3 let a revealed value be selected and copied past the daemon).
+  window never puts a secret on the clipboard and its text is not selectable (0.5.3 let a revealed
+  value be selected and copied past the daemon). **The one `iced::clipboard::write`** is Connect's
+  "Copy the address" (`screens/ssh/connect.rs`, `Msg::CopyHint`): the git address to use with a
+  new key (`git@github.com-work:…`), not a secret — 0.5.3's page wrote it with
+  `navigator.clipboard.writeText` too (`SshConnect.svelte:211-217`).
 - **Nothing secret is printed**: toasts name the field ("Copied the password."), errors are the
   daemon's sentences, `--shot` runs on the demo's fake data, tests check `{:?}` of every message
   handled in whole flows.
@@ -224,10 +229,10 @@ plus its views, which the shared code already calls: `edit::view(st, cx)` (the i
   an error, a panic (abort) → exit 1, nothing printed. One answer per process (a second `Quit` is
   ignored). A prompt asks only for what it shows (`Safe::start`): `--unlock`/`--confirm` read
   `status`, `--approve` nothing; never the items, never `[safe]`; events only for `--unlock`.
-- **Looks**: tokens only (`cargo ewe lint`); the shared looks are `parts::kit` (stage, centred,
-  tile, empty, letter tiles, txt/md/sm/xs/ty); a slice's own parts go in a directory module of
-  its screen (`screens/edit.rs` → `screens/edit/mod.rs` + `screens/edit/generator.rs`, …), so no
-  shared file changes.
+- **Looks**: tokens only (`cargo ewe lint`); the shared looks are `parts::kit`, `parts::layer`,
+  `parts::form`, `parts::pick` (phase 3's catalogue: "Architecture (phase 3: one app)"); a look
+  only one screen draws goes in a directory module of its screen (`screens/ssh/look.rs`,
+  `screens/edit/widgets.rs`).
 - **Scenes**: implement every scene of yours in `scripts/scenes.md` (exact names) in `scene()` +
   `demo_scene()` + `demo()` (the data and steps are mock-shots.sh's `scene`/`pre`/`over`/`wrap`
   lines). Shared switches (`unlocked`, `login`, `empty`, …) are `demo::switches`; a prompt's
@@ -240,6 +245,63 @@ plus its views, which the shared code already calls: `edit::view(st, cx)` (the i
   warnings`, `cargo test` (daemon.rs needs `cargo build -p ewe-safed` in the root once; it builds it
   if missing), `~/Projects/ewe/libewe/target/debug/cargo-ewe ewe lint`; and in the root
   `cargo test` stays green (window/ is excluded from it).
+
+## Architecture (phase 3: one app)
+
+Phase 3 (`int/safe-phase2`) turned the three slices' local copies into one set of parts:
+`screens/setup/look.rs` is gone, `screens/ssh/look.rs` keeps only what the SSH page alone draws,
+the Emergency Kit's module is `screens/setup/emergency.rs` (it was `setup/kit.rs`, beside
+`parts::kit`), and the editor's sticky foot serves a new SSH key in the item column too. A screen
+builds from these and from libewe's components only.
+
+### The parts (`window/src/parts/`, one copy each)
+
+| part | what it is (0.5.3) | used by |
+|---|---|---|
+| `kit::txt`, `sans`, `md`/`sm`/`xs`, `ty` | text in the type scale (Geist at a token size, a weight, a `Type`) | every screen |
+| `kit::caption`, `secondary`, `label`, `helper_line(glyph, words, tone)`, `error_line` | `.caption.safe-muted` / a field's helper, `.body.safe-secondary`, `.label`, `.ewe-field__helper--error/--warning` (the glyph as tall as the line, at a wrapped line's top) | Setup, Import, Settings, SSH and its sheets, the editor, the prompts |
+| `kit::toasts` | `.safe-toasts`: a layer over the whole window, above the sheets' and dialogs' scrim (z-index 50 over 40), at the pane's bottom right | the frame (`app.rs`) |
+| `kit::app_shell`, `centred`, `thin_scrollbar`, `tile`, `letter_tile`, `letter_tile_lg`, `empty`, `empty_stage`, `daemon_down`, `loading`, `nothing` | the frame and its pane edge, `.safe-col--center`, the pane's scrollbar, `.safe-tile`, `.safe-letter(--lg)`, `.ewe-empty`, the two states before a safe | the frame, Unlock, the list, the detail, the editor |
+| `kit::stage(parts, narrow, middle, centre, id)`, `head`, `actions` | `.safe-stage` + `.safe-col` (in the middle while it fits, else scrolled from the top), `.safe-head`, `.safe-actions(--split/--end)` | Setup, Import |
+| `kit::page_head(title, line, back, action, scrolled)`, `page_body`, `section(title, desc, actions, first, id)`, `stat` | `.safe-pagehead` (a back button pulled into the margin, the action at the bottom right, the line under it once scrolled), `.safe-page__body`, `.ewe-section.safe-section` (the id on the section's own box), `.safe-stat` | Settings, Import, SSH |
+| `kit::alert(tone, glyph, title, parts, actions)`, `alert_desc` | `.ewe-alert--<tone>` (padding inside its 1px border: CSS border-box), `.ewe-alert .ewe-alert__desc` in **text-primary** (components.css' later rule) | Setup, Import, Settings, SSH, Connect, the takeover |
+| `kit::Choice` (`new(glyph, …)` / `plain(…)`, `.selected`, `.small`, `.disabled`, `badge`, `radio`, `trailing`), `radio_mark` | `.ewe-choice` (a glyph tile or none, `.safe-choice--sm`, `is-disabled` texts; the radio keeps its look as 0.5.3's `.ewe-check` did), `.ewe-check--radio` | Setup's places, Import's sources, Connect's keys, a new key's type |
+| `kit::strength` | `.ewe-meter` (Strength and its word over the bar) | Setup, Change the master password |
+| `layer::sheet(glyph, title, body, foot, close)` | Sheet.svelte: a centred card over a scrim, a 48px head, a scrolling body, a foot | Connect, the takeover, Add/Edit a host, New key / Add a key file |
+| `layer::esc_layer`, `on_escape` | trap.js: over everything; Esc (after the widgets inside: an open select first) sends the close and is spent, every other key stays inside | the sheets, the Emergency Kit's dialog |
+| `layer::focus_in_sheet`, `scroll_to_section(scroll, section)` | a focus without libewe's reveal (it scrolled the page under the scrim), a scene's `scrollIntoView` | the sheets, the Kit; Settings' and SSH's scenes |
+| `form::with_foot(body, buttons, max)` (`Sticky`) | `.safe-formfoot`: Save/Cancel kept in view under a long form and at the item column's bottom under a short one | the editor (every kind), a new SSH key in the item column |
+| `pick::pick(cx, Pick, done)` | the portal's file chooser (`*.kdbx`, `*.1pux`, `*.csv`, a key file from `~/.ssh`); the demo answers the dev mock's path, **a stand-in or a sandboxed daemon never opens the portal** | Setup, Import, Add a key file |
+| `unlock::compact_shell(glyph, body)`, `unlock::compact_frame` | `.safe-compact`: the prompts' window (the body centred in the whole height, so a tall one runs over the padding evenly) | `--unlock`, `--confirm`, `--approve` |
+| `rail`, `detail` | Sidenav.svelte, ItemDetail.svelte (phase 1) | the frame, the items |
+
+Page-only looks stay with their page: `screens/ssh/look.rs` (`.safe-result`, `.safe-note`,
+`.safe-points`, the page's wells and rows, `.safe-pubkey`, `.safe-detailtext`, the numbered
+steps, the online dot), the editor's `screens/edit/widgets.rs` (Flow, EscWithin, Overhang) and
+its view.
+
+### Shared plumbing (phase 3)
+
+- **Showing** names the prompt: `Showing::Prompt(Prompt::Unlock | Confirm | Approve)`, so a
+  screen's `follow` acts only in its own process (`unlock::follow` focuses its field only in
+  `--unlock`: iced's focus unfocuses every other control even when the id isn't there, which took
+  `--approve`'s Deny and `--confirm`'s field).
+- **`screens::batch`**: nothing to run is `Task::none()` (an empty `Task::batch` is still a
+  stream, and the window's other answers came in another order behind it) — `Screens::follow`,
+  `Screens::scene`, `Safe::after_update`, `demo::steps`.
+- **Keys**: Esc is a *global* shortcut while the editor is up (0.5.3's window `keydown` closed it
+  from inside a field); the generator's EscWithin, libewe's menus and dialogs and `layer::on_escape`
+  spend the Esc they take, so it never reaches the editor too.
+- **The demo** (`demo.rs`): a scene's own answers first — `extra["cmd:<verb>"]` (a daemon verb),
+  **`extra["tool:<name>"]`** (one of the window's tools: the signed-out `ewe-cloud`, the SSH page's
+  `ewe-remote` computers) — then the screen that owns the verb, then devmock.js'. The keyring's
+  state is the mock's own (`Mock.keyring`, no `_demo_keyring` in `[safe]`); nothing is replayed
+  into a screen. `demo::scene_start` sets the window up before its first frame: the filter, the
+  selection, the view (Import, Settings, SSH, the SSH key list), Setup's first step, a prompt's
+  arguments. `demo::steps(wait, gap, msgs)` and `demo::again(m)` are every screen's scene steps.
+- **Secrets on screen**: `launch::clean` makes a name from outside one bounded plain line
+  (`--approve`'s app, key, host, path; `--confirm`'s reason); `secret::Words` / `secret::redacted`
+  keep personal text out of `Debug` (the editor's state and messages, the typed search keys).
 
 ## Phase 2: the split
 
@@ -432,8 +494,8 @@ question (a kitty, not the window).
 **Behaviour of the page** (not look — what `update` must do)
 
 - *Keys, the main window* (`Main.svelte:183-238`, on the window): Ctrl+F focuses and selects the
-  search; a printable key typed outside a field starts searching; Ctrl+N a new login (or the
-  list's kind); Ctrl+L locks; Esc closes the New menu → leaves Settings, Import or SSH for the
+  search; a printable key typed outside a field starts searching; Ctrl+N a new login (always:
+  `newItem()`; the New button is the one that follows the list's kind); Ctrl+L locks; Esc closes the New menu → leaves Settings, Import or SSH for the
   items → closes the editor → clears the search → blurs. Up/Down (Home/End in the list) move the
   selection and the focus together (the list is one Tab stop); from the search, Down or Enter go
   into the list at the current item; Enter on a row or Ctrl+C copies the password (a card: its
@@ -605,6 +667,11 @@ python3 -I scripts/side.py $S                                         # $S/side/
 python3 -I scripts/side.py $S main-dark prompt-unlock-light           # some
 ```
 
+Phase 3 shot every scene in parallel (`P=4`, each shot its own cage, bus, runtime dir and HOME;
+the script is `…/scratchpad/safe-port/pshots.sh`, a parallel `shots.sh`) into
+`…/safe-port/int/new/`, ran `side.py`, and compared pixel for pixel with the phase-2 merge's own
+shots (`…/safe-port/base/new/`) to find what the refactor changed.
+
 `shot.sh` runs one `--shot=<scene>` in a headless cage (pixman, 1280×720 output) under its own
 session bus with `env -i`, a throwaway HOME (XDG_* inside it), a fresh short runtime dir,
 `EWE_SAFE_SOCKET` pointing into it (no socket there: never the session's daemon), `TZ=Asia/Tbilisi`
@@ -623,6 +690,31 @@ rule. A scene's switches are `demo::switches` (mock-shots.sh's query), its windo
 `demo::scene` (what `__shot` typed and clicked), a screen's own `scene`/`demo_scene`.
 
 ## Measured
+
+**Phase 3, 2026-12-13** — `window/scripts/measure.sh` (headless cage 1280×720, Ewe Dark, a
+throwaway home, the stand-in daemon, every system tool refused), back to back, 1 warm-up + 5
+runs each (the all-screens runs 1 + 3): the release build of `int/safe-phase2` @ `a6e863a` (fat
+LTO, opt-level "s", tiny-skia at 3, `panic = "abort"`, stripped) against the installed
+`/usr/bin/ewe-safe-app` 0.5.3-beta. **The box was busy** (other agents building: load 13–23
+through the runs), so every time is ~2× phase 1's quiet-box numbers for both builds; the ratios
+and the memory hold.
+
+| | 0.5.3 (Tauri + WebKitGTK) | ewe-safe-app-next (libewe, tiny-skia) |
+|---|---|---|
+| main window: first frame | 1011 ms (818–1573) | **364 ms** (242–574) |
+| main window: painted (the lock screen settled) | 1214 ms | **387 ms** |
+| main window: PSS at +5 s | 282.5 MB (the app 113.6 + WebKitWebProcess 142.1 + WebKitNetworkProcess 18.9 + glycin-svg 6.6 + bwrap 0.3) | **20.3 MB** (one process) |
+| main window: RSS at +5 s | 503.2 MB | 27.2 MB |
+| **every screen** (`PERF_SCREENS=1`: an open safe, then `--show` a login, `--new`, `--import`, `--ssh`, `--show` a card handed over 2 s apart): PSS at +14 s | 296.8 MB (WebKitWebProcess 157.5) | **21.5 MB** |
+| `--unlock`: first frame | — | **234 ms** (207–289) |
+| `--unlock`: typed keys land in the focused field | 949 ms (767–1026) | **249 ms** (238–317) |
+| `--unlock`: PSS at +5 s | 282.4 MB | **20.0 MB** |
+| processes | 5 | 1 |
+| binary | 6.1 MB + webkit2gtk-4.1 + gtk3 | 16.5 MB stripped (no WebKit) |
+
+Visiting every screen costs the libewe window 1.2 MB of PSS (WebKit: 14 MB). `measure.sh` gained
+`PERF_SCREENS=1` for that row (the stand-in answers as an open safe with four made-up items, no
+secret; the views are handed over by second launches on the run's own session bus).
 
 **Phase 1, 2026-12-13** — `window/scripts/measure.sh` (headless cage 1280×720, Ewe Dark, a
 throwaway home, the stand-in daemon: a set-up, locked safe; every system tool refused), 1 warm-up
@@ -650,112 +742,93 @@ builds (load ≈ 20) gave 445 / 503 ms for the same build: measure on a quiet bo
   when it appears); PSS ≈ 245 MB (the app 101, WebKitWebProcess 121, WebKitNetworkProcess 17,
   glycin-svg 6). The real numbers are phase 3's.
 
-## Known differences from 0.5.3
+## Known differences from 0.5.3 (final, phase 3)
 
-Phase 1 (the main window's items, the detail, the lock, `--unlock`), from every phase-1 scene of
-`scenes.md` shot in both themes beside 0.5.3 (`side.py`: 0.1–8 % of pixels differ, nearly all of
-it text anti-aliasing; the surfaces, positions and sizes line up to the pixel at 1040, 900, 760,
-640 and 480):
+Every scene of `window/scripts/scenes.md` (272 × 2 themes) shot beside 0.5.3 and looked at
+(the per-scene table: `…/scratchpad/safe-port/int/report.md`; `side.py`: 4.4 % of pixels differ
+on average, 13.2 % at most — text rasterisation; the surfaces, positions and sizes line up at
+1040, 900, 760, 640 and 480). What still differs, deduplicated across phase 1 and the three
+slices:
 
-**Intended (decided)**
-- **The prompts fail closed** (0.5.3: a compositor close exited 0, so `--approve` failed open);
-  `--approve`'s Allow also prints `allow` (Decisions). **The prompts read only `status`**
-  (`--approve` nothing): no `list` twice, no `ewe-conf get safe`, no event thread but `--unlock`'s.
-- **A value on screen can't be selected** (iced text): a revealed password or number leaves the
-  window only through the daemon's `copy` (0.5.3 let it be selected and copied past the daemon,
-  into the clipboard history).
-- From 200 items the list is virtual (only the rows in view are built); `--version` prints
-  libewe's JSON line (0.5.3 had none).
-
-**Accepted (the toolkit)**
-- Text is rasterised by tiny-skia/cosmic-text (glyphs ~1 px off, other anti-aliasing); Geist Mono
-  tracking (the hidden dots, the one-time code) is libewe's `typeset`.
-- Focus rings show at once on programmatic focus (the unlock field, a dialog's first button);
-  scrollbars are iced's, shown while a list overflows.
-- Toasts: libewe's (a timer line on every toast, 0.5.3 only on copies; it runs in shots; no
-  divider before × without an action).
-- The rail's and the list's letter tiles: no `surface-pressed` step on a hovered row.
-- Keys: Space on a list row copies the password as Enter does (libewe's focusable activates on
-  both; 0.5.3: Space selects); Ctrl+C inside the search field is the field's (0.5.3 copied the
-  password when nothing was selected); type-to-search appends the key and focuses the search.
-- "Details" under "ewe Safe isn’t running" is a quiet link that opens the text (no ▸ marker).
-- app.css' 900 px rule for a narrower list never won in 0.5.3 (`.safe-listcol` comes after it):
-  the list stays 304 px, as the reference shots show (the inventory's "list column narrower" is
-  the CSS, not what was drawn).
-
-Phase 2, **the items slice** (the editor of every kind, the generator, `--confirm`): its 34
-scenes (`edit-*` 20 + 6 narrow, `generator*` 5, `prompt-confirm*` 7; 68 shots) beside 0.5.3
-— `side.py`: 2.5–7.7 % of pixels differ (5.5 % on average), nearly all of it text
-anti-aliasing and the toolkit's own widgets below; the fields, chips, the generator, the foot and
-the prompt line up to the pixel (relative to the item column, see the last point). The shots:
-`scripts/shots.sh` with `SHOT_WAIT=3.5` (a debug build).
-
-**Intended (decided)**
-- **Edit loads its secrets masked** (Decisions): a login's password and a card's number, security
-  code and PIN come with one `reveal` each into secure fields (dots), the eye shows one; they are
-  hidden again on Save, Cancel, a lock and another item, and live as `Secret`s (zeroed as they go,
-  never printed). The reference shots show the same dots (0.5.3's `showPw = isNew`): what changed
-  is underneath — 0.5.3 held the revealed values as plain strings in WebKit's page, and its fields'
-  `value`, until the component went. Expected diff in `edit-login`, `edit-card`: none.
-- **After a Save that failed**, a secret that was sent is gone from its field (it moved into the
-  request) and counts as unchanged at the next Save; one that wasn't sent stays. 0.5.3 emptied the
-  password, code and PIN after every Save and then sent the empty code and PIN with the next one,
-  which would have wiped them from the card.
-- **`--confirm` fails closed** (phase 1's decision): 0 only for the daemon's yes to the password
-  typed last (an answer for an earlier submit counts for nothing); a wrong password left there,
-  the daemon's error, Esc and a compositor close → 1. Its field takes the focus once `status`
-  answered.
-- **The generator's password can't be selected** (iced text; 0.5.3's preview was
-  `user-select: text`). 0.5.3's generator had no copy button (the glyph beside the preview is the
-  dice), so it leaves the window only in the item's `add`/`edit`, after "Use this password".
-
-**Accepted (the toolkit)**
-- Brand and Country are libewe's select (a sunken box, a chevron, libewe's menu); 0.5.3's were
-  WebKit's native `<select>` (a raised grey box with a triangle).
-- Pick a window…'s list is libewe's menu at `MenuAt::Widget` (28 px rows, an overlay over Save and
-  Cancel); 0.5.3's 26 px rows went under the foot.
-- A website or tag typed and left without Enter is added at Save, as in 0.5.3, but not when the
-  field loses the focus (iced's text input has no blur).
-- Generate isn't drawn pressed while the generator is open (libewe's button has no held state).
-- Esc in the generator closes it while the focus, or the last press, is inside it (libewe's
-  controls don't take the focus on a click; a browser's buttons do).
-- The item column's content is 1 px lower than 0.5.3's — the item column (items.rs), so the item
-  view too; relative to it the editor lines up.
-
-Phase 2, **the setup slice** (Setup + the Emergency Kit, Import, Settings — `safe/setup`), from its
-74 scenes shot in both themes beside 0.5.3 (`side.py`):
-
-**Intended**
-- **Printing the Emergency Kit** (0.5.3: WebKit's print of the page; libewe has none): the kit is
-  written as a one-page A4 **PDF** (text and two rules, the standard Helvetica and Courier — not
-  the page's Geist look, no tile; `screens/setup/kit.rs::pdf`) into a file of its own in
-  `$XDG_RUNTIME_DIR` (the person's tmpfs, 0700), created **0600 and exclusive**, rewound and
-  **unlinked at once**, and its open descriptor goes to the XDG desktop portal's **Print**
-  (`org.freedesktop.portal.Print.Print`, the GTK backend's print dialog; `zbus`, already in the
-  tree through libewe). Nothing of it stays on disk while the dialog is open; the portal holds its
-  own descriptor. The kit holds **no secret** (the master password is a blank line written by
-  hand), but the server, the user name, the display name and the file's location are personal,
-  so the file is private all the same. Only the session's window prints: the demo, a stand-in
-  and a sandboxed daemon never reach the portal (tested). A portal that can't be asked says
-  "ewe Safe couldn’t open the print dialog." (0.5.3 had no failure to show).
+**Intended (decided) — security**
+- **Secrets are `Secret`s**: zeroized on drop, never printed (`Debug` says `Secret(…)`), moved into
+  their one request and scrubbed once sent; WebKit's page held them as plain strings until the
+  component went. A revealed value can't be selected (iced text): it leaves the window only through
+  the daemon's `copy` (0.5.3 let it be selected and copied past the daemon, into the clipboard
+  history). The generator's password can't be selected either (0.5.3: `user-select: text`).
+- **The prompts fail closed** (0.5.3: a compositor close exited 0, so `--approve` failed open):
+  0 only for an explicit yes — `--unlock` once the safe is open, `--confirm` once the daemon
+  confirmed the password typed last, `--approve` only through Allow, which also prints `allow`
+  (the hotfixed daemon requires both). Esc, Deny, the 60 s, a close, an error, a panic (abort)
+  → 1, nothing printed.
+- **The prompts are lean**: `--unlock`/`--confirm` read `status` only, `--approve` nothing; no
+  `list` twice, no `ewe-conf get safe`, no event thread but `--unlock`'s. Each prompt's field takes
+  the focus in its own process only (`Showing::Prompt(…)`).
+- **`--approve` arms Allow after 500 ms** (a press as the prompt appears is no Allow) and shows
+  names from outside cleaned: one line, no control or direction-changing characters (a visible
+  U+FFFD), ≤ 64 characters, the question within three lines (two with both warnings) and the
+  paths within two — the warnings, the countdown and the buttons always show
+  (`prompt-approve-*` look as 0.5.3: the sample names fit).
+- **Edit loads its secrets masked** (decision): a login's password and a card's number, code and
+  PIN come with one `reveal` each into secure fields shown as dots, hidden again on Save, Cancel,
+  a lock and another item. While they load, the secret fields take no typing and Save waits; a late
+  answer never writes over what was typed (it is what Save compares with).
+- **A failed Save keeps a card's code and PIN** (and anything not sent): 0.5.3 emptied the
+  password, code and PIN after every Save and sent the empty code and PIN with the next one, which
+  would have wiped them from the card. A secret that was sent is gone from its field (it moved into
+  the request) and counts as unchanged at the next Save.
+- **Login unlock and Change…**: the passwords leave their fields the moment they are submitted (0.5.3
+  kept the login password in the dialog until the daemon answered); a second submit while one is in
+  flight does nothing; a lock or the page going wipes a dialog's fields and closes it. A status
+  that comes while a password is typed to open the safe or to confirm keeps it.
 - **The master password fields**: Enter in either of Setup's fields while the two differ says "The
-  two passwords are not the same." (0.5.3's own sentence, unreachable there: a disabled default
-  button blocked Enter). "Type it again" is compared in place, with no copy into a plain string.
-- **Login unlock and Change…**: the login password (and the master password, while locked) and the
-  new master password leave their fields the moment they are submitted (0.5.3 kept the login
-  password in the dialog until the daemon answered); a second submit while one is in flight does
-  nothing; the safe locking or the page going wipes a dialog's fields and closes it.
-- **The file picker** is libewe's portal dialog with a filter per kind (`*.kdbx`, `*.1pux`,
-  `*.csv`; 0.5.3's tauri-plugin-dialog went to the same portal).
+  two passwords are not the same." (0.5.3's sentence, unreachable there); "Type it again" is
+  compared in place (`secret::same`), with no copy into a plain string.
+- **Printing the Emergency Kit** (0.5.3: WebKit's print of the page): a one-page A4 PDF (Helvetica
+  and Courier, no tile) in a 0600 file created exclusive in `$XDG_RUNTIME_DIR` and unlinked at
+  once, its descriptor handed to the portal's Print; only the session's window prints; "ewe Safe
+  couldn’t open the print dialog." when the portal can't be asked.
+- **The file chooser** is libewe's portal dialog with a filter per kind; **a stand-in or a
+  sandboxed daemon never opens it** (Add a key file too).
+- **`--version`** prints libewe's JSON line (0.5.3 had none); from 200 items the list is virtual.
+
+**Intended — parity fixes found on the way**
+- Ctrl+N makes a new login wherever the list is (0.5.3's `newItem()`; the New button follows the
+  list's kind) — kept; Esc closes the editor from inside one of its fields, as 0.5.3's window
+  `keydown` did (the generator takes its own Esc first).
 
 **Accepted (the toolkit)**
-- The Emergency Kit's dialog is an overlay of its own (libewe's dialog always draws a title; 0.5.3's
-  had only an aria label) that takes Esc before the page does; its Print… shows its focus ring at
-  once (autofocus).
-- The page scrollbars (Settings, Import) show while the page overflows; the Import report's
-  `Import N items` is scrolled into view with its focus ring when the dry run answers.
-- A choice card's line wraps a word earlier beside a badge (cosmic-text's wider advance).
-
+- **Text** is rasterised by tiny-skia/cosmic-text: glyphs ~1 px off, other anti-aliasing (most of the
+  1–8 %), and ~2 % wider, so a line near its edge wraps a word earlier (a dialog's description, a
+  choice card's line beside a badge, Settings' rows at 480 px, `--approve`'s path line); a long path
+  breaks at "/" (Import's "Delete the export file now"). Geist Mono's tracking (the dots, the
+  one-time code) is libewe's `typeset`.
+- **Focus rings** show at once on programmatic focus (the unlock field, a dialog's or a sheet's
+  first control, Deny, Print…); WebKit's headless window showed none.
+- **Scrollbars** are iced's, shown while an area overflows (the list, the item column, Settings,
+  Import, the SSH page, a sheet's body).
+- **Toasts** are libewe's: a timer line on every toast (0.5.3: only on copies), no divider before ×
+  without an action, one line where 0.5.3 wrapped; a shot holds them once they came in. They draw
+  above the sheets' and dialogs' scrim, as 0.5.3's z-index 50.
+- **Selects** are libewe's (a sunken box, a chevron, libewe's menu; Brand, Country, a key, Lock
+  after): 0.5.3's were WebKit's native `<select>`; Pick a window…'s list is libewe's menu at the
+  field (28 px rows over Save and Cancel; 0.5.3's 26 px rows went under the foot).
+- **Small looks**: the rail's and the list's letter tiles have no `surface-pressed` step on a
+  hovered row; Generate isn't drawn pressed while the generator is open; "Details" under "ewe
+  Safe isn’t running" is a quiet link (no ▸); the Emergency Kit's dialog is an overlay of its own
+  (libewe's dialog always draws a title); the item column's content sits 1 px lower; app.css' 900 px
+  rule for a narrower list never won in 0.5.3 and doesn't here either.
+- **Keys**: Space on a list row copies the password as Enter does (libewe's focusable activates on
+  both); Ctrl+C inside the search field is the field's; type-to-search appends the key and focuses
+  the search; Esc in the generator closes it while the focus or the last press is inside it
+  (libewe's controls don't take the focus on a click); a website or tag typed and left without
+  Enter is added at Save but not when the field loses the focus (iced's input has no blur); an open
+  select's list doesn't take Esc (the editor closes).
+- **The SSH page and its sheets** (the ssh slice): 0.5.3's centred Sheet is drawn app-side
+  (`layer::sheet`); a sheet's first field is focused without libewe's reveal (it scrolled the page
+  under the scrim); at 640 and 480 px the page title keeps Connect… on its row and the sections and
+  rows don't fold (0.5.3 folds them only below 5 × control-md of text); `--approve`'s body is
+  centred in the whole height (a tall question runs over the padding evenly, as the CSS does).
 
 ## Gotchas
 
@@ -836,48 +909,215 @@ Phase 2, the setup slice:
   process's own.
 
 
-## libewe asks (phase 1)
+Phase 2, the ssh slice (its notes were in its commits; gathered here):
+- **A sheet's focus without the reveal**: `ewe::focus::to` scrolls the page under a scrim as if
+  the sheet's field were in it (Add a host sent the SSH page back to its top) —
+  `layer::focus_in_sheet`.
+- **An empty follow is no task**: `Task::batch(vec![])` is still a stream; the window's other
+  answers came in another order behind it (now `screens::batch`, everywhere).
+- **Late answers carry their load/sheet/form/check number** and land nowhere after a close or the
+  lock; the gate's verbs run one at a time.
+- **The demo never reads the person's `~/.ssh`** and never opens the portal; a real `--approve`
+  is checked in a headless cage with wtype (`tests/ssh.rs`'s ignored test).
 
-Built app-side for now (libewe stays at `0fa4886`):
+Phase 3 (one app):
+- **iced's `focus(id)` unfocuses every other control even when the id isn't there**, so a screen's
+  start-up focus must happen only in its own prompt (`Showing::Prompt(Prompt::…)`).
+- **A focused text field captures Esc** (iced unfocuses it): a shortcut that must fire from inside
+  a field is `.global()` (the editor's Esc while it is up), and every overlay that takes Esc calls
+  `ewe::shortcuts::spend()` (the generator's EscWithin, `layer::on_escape`; libewe's menus and
+  dialogs do).
+- **A shot and `SHOT_WAIT=5`**: a toast (4 s) had gone by the grab — `app.rs` stops a shot's toast
+  clock 1.2 s after its first tick (its entrance has to play: holding every tick leaves it
+  invisible). Scene steps that come before the window's first layout reach nothing in a busy cage:
+  the SSH scenes' steps run 300 ms apart from 400 ms and send their scroll again
+  (`demo::again`), as Settings' do; shoot with `SHOT_WAIT=5`, a fast build, `P=4` at most.
+- **The rail's first icon is sometimes missing** from a headless shot at 900 px (both the phase-2
+  and the phase-3 builds, more often under load; nothing else in the frame): reshoot the scene. A
+  renderer ask (libewe asks 15).
+- **CSS border-box in alerts**: `.ewe-alert`'s 1px border (transparent on a tone) takes room, so
+  the padding is `space-s + 1` (the ssh slice's alerts were 1 px off); `.ewe-alert .ewe-alert__desc`
+  is `text-primary` (the later rule wins: the setup slice's were secondary).
+- **A disabled text input is invisible to the test selector** (`find(id)` fails): a test of "takes
+  no typing" clicks where it is and checks that no input message came, against a control case.
+- **The window's tools in a test** run in a child process under `env -i` with `EWE_REPO` naming
+  fake tools (`tests/e2e.rs`, `tests/setup.rs`): `ewe_tool` falls back to `/usr/bin/<tool>`, so
+  every ewe tool the flow can call needs a fake there (`ewe-conf`, `ewe-cloud`, `ewe-remote`,
+  `ewe-plugin`, `ewe-theme`). A stand-in transport wraps `Daemon::sandboxed` (its verbs) and
+  `tools::run` (the tools), and a pump thread feeds the daemon's events in.
+- **Two calls side by side answer in either order** (opening an item: `show` and `reveal otp`): a
+  test sorts them.
 
-1. **A secure text field that wipes what it keeps**: iced's `text_input` holds the typed text as
-   graphemes and the app hands it a `String` per frame; neither is wiped. A field that keeps the
-   value itself (zeroized) and hands the app a `Zeroizing<String>`, or a value borrowed from the
-   app's secret, would close the last copies of a typed password.
-2. **Text that borrows**: `ellipsis`/`typeset` take owned strings, so a shown secret is copied
-   into an unwiped `String` each frame; a `Cow<'a, str>` borrowed from the `Secret` avoids it.
-3. **Print** (the Emergency Kit, the setup slice) — libewe has none. Built app-side
-   (`screens/setup/kit.rs`): a one-page text PDF and the portal's `Print` with a descriptor of an
-   unlinked 0600 file. A libewe `print` (a view to PDF, or the portal task taking a file) would
-   take both.
-4. **side_nav**: an app tile as the brand (not the sheep), mono counts beside labels, headed groups
-   and an indented tree (tags, folders), state lines at the foot — Safe and Settings each built
-   their own rail (`parts/rail.rs`).
-5. **header_bar inside a pane**: the App variant paints `surface-base`; 0.5.3's pane header is
-   transparent (items.rs draws its own).
-6. **list_row**: a tile lead that keeps `surface-hover` when selected (only the glyph turns
-   `accent-text`) and steps to `surface-pressed` on hover; a focusable whose Enter and Space can
-   differ.
-7. **Toasts**: the timer line only when asked; hold the timers for screenshots.
-8. **The app runtime**: one binary runs two `App` types (the window and the prompts) fine; a
-   documented way for a prompt app to end with an exit code (and a line on stdout) would replace
-   the statics `main` reads (`app::EXIT_CODE`, `ALLOWED`).
-9. **A choice card** with a trailing badge and a disabled look (`.ewe-choice`; `wizard_choice` has
-   neither) — `screens/setup/look.rs::Choice`.
-10. **A dialog without a title** (the Emergency Kit: an aria label only) and a primary action with
-    an icon (Print…) — the kit's own overlay, with an Esc catcher (`look::esc_layer`).
-11. **A field label with its own note** ("Empty = every vault": `optional` only says "Optional").
-12. **Scroll a widget into the top of its scrollable** (`look::scroll_to_section`).
+## libewe asks (deduplicated in phase 3)
 
+Built app-side for now (libewe stays pinned at `0fa4886`); each would let Safe drop its own copy.
+The slices' lists (phase 1, items, setup, ssh) merged and renumbered:
 
-Phase 2, the items slice (built app-side, in `screens/edit/widgets.rs`):
+1. **Secrets in widgets**: a secure text field that keeps its value zeroized and hands the app a
+   `Zeroizing<String>` (iced's `text_input` keeps graphemes, the app hands it a `String` a frame),
+   and text that borrows (`ellipsis`/`typeset` take owned strings: a shown secret is copied into
+   an unwiped `String` each frame; a `Cow<'a, str>` from the `Secret`).
+2. **Print**: a view to PDF, or the portal's Print taking a file (`screens/setup/emergency.rs`
+   writes a one-page PDF and hands the portal a descriptor of an unlinked 0600 file).
+3. **The app runtime**: a documented way for an app to end with an exit code and a line on stdout
+   (the prompts' `app::EXIT_CODE`/`ALLOWED` statics `main` reads); `App::ID` ≠ the binary name
+   (Safe's binary `ewe-safe-app` keeps the class `ewe-safe`; `App::ID` documents them as one, and
+   names the bus, the state folder and the panic journal tag after it).
+4. **side_nav**: an app tile as the brand, mono counts, headed groups, an indented tree, state lines
+   at the foot (`parts/rail.rs`; Settings built its own too).
+5. **header_bar inside a pane** (transparent; the App variant paints `surface-base`).
+6. **list_row**: a tile lead that keeps `surface-hover` when selected and steps to
+   `surface-pressed` on hover; a focusable whose Enter and Space can differ.
+7. **Toasts**: the timer line only when asked; a hold (shots, hover) — `app.rs` stops a shot's
+   toast clock itself; a layer that stays above an app's own overlays.
+8. **Choice card** (`.ewe-choice`): a trailing badge, a disabled look, an optional tile, a small
+   size (`kit::Choice`; `wizard_choice` has none of them).
+9. **Dialog**: without a title (the Emergency Kit: an aria label only); a primary action with an
+   icon (Print…).
+10. **Fields**: a label with its own note ("Empty = every vault"); textarea `min_rows` counts the
+    padding twice (iced's `min_height` is the text's); a chips field (removable chips + a text
+    input that wraps, `Flow`); a text input's blur.
+11. **Overlays and keys**: a centred sheet over a scrim (0.5.3's Sheet; libewe's sheet is a side
+    sheet: `layer::sheet`), an app-level modal layer that keeps keys inside and spends Esc
+    (`layer::on_escape`); a select (iced's pick list) that closes its list on Esc and spends it.
+12. **Scrolling and focus**: scroll a widget into the top of its scrollable
+    (`layer::scroll_to_section`); a focus without the reveal (`layer::focus_in_sheet`: the reveal
+    scrolls the page under a scrim); a scrollable whose short content can be centred.
+13. **Layout**: a sticky foot for a form in a scroll area (`form::Sticky`), a negative margin
+    (`Overhang`).
+14. **Button**: a held pressed state (Generate while its panel is open).
+15. **Renderer (a defect to look at)**: in a headless cage the locked rail's first icon (All
+    items, 900 px) is sometimes missing from the frame on screen — in the phase-2 build too, more
+    often under load; the rest of the frame is right. A partial redraw that misses a just-drawn
+    glyph (damage vs the buffer's age?) in the patched `iced_tiny_skia`. Not seen on a real
+    display yet; reshoot a scene that shows it.
+16. **Tests**: a disabled text input is invisible to the selector (`find(id)` fails; a test can't
+    say "it is there but takes no typing"); iced's `Task::batch(vec![])` is a stream (a
+    `Task::is_none` would let `screens::batch` go).
 
-9. **Textarea**: `min_rows` counts the padding twice (iced's `min_height` is the text's).
-10. **A chips field** (`.ewe-input--chips`): removable chips and a bare text input that takes the
-    rest of the line, wrapping (`Flow`); a text input's blur (0.5.3 added a chip on blur).
-11. **A sticky foot** for a form in a scroll area (`Sticky`), and a negative margin (`Overhang`,
-    the popover head's close button).
-12. **Button**: a held pressed state (Generate while its panel is open).
+## The security review (phase 3, Fable, read-only on `97a7a92`) and its fixes
+
+Verdict **FIX FIRST**: nothing fails open, no secret leaks. Every finding fixed on
+`int/safe-phase2`, each with a regression test:
+
+| finding | fix | commit |
+|---|---|---|
+| MED 1 — `--approve` showed untrusted names raw (the key's title from the safe file, the app label from process names, the host): a long or multi-line value pushed the paths, the warnings and the countdown out of the 560 × 200 window; an RLO could turn names around | `launch::clean` on every `EWE_SAFE_APPROVE_*` name and `--reason`: one line, control characters → space, bidi controls → a visible U+FFFD, invisible format characters dropped, ≤ 64 characters (the path 160), "…"; the question shortens the longest name to fit three lines (two with both warnings) and the question and the paths are clipped to their lines — the warnings, the countdown and the buttons always whole (tested with a 5 kB multi-line title and an RLO app name) | `7154a69` |
+| MED 1 (the daemon's notification fallback, `agent.rs` `question()`) | the same cleaning in the daemon (`plain`), the body's paths cut and their markup (`<`, `>`, `&`) escaped | `c52813d` |
+| MED 2 — Edit: a late `reveal` overwrote what the person typed; Save ignored `loading` | a reveal/`show` goes into what Save compares with always, into a field only while it is untouched (`Touched`); the secret fields take no typing and Save is disabled while the opening's answers are out | `ea01c1f` |
+| LOW 3 — the doc's "no `iced::clipboard::write` anywhere" | the one exception named (Connect's git address hint, not a secret, as 0.5.3) | (this doc) |
+| LOW 4 — Allow live from the first frame | Allow takes a press only 500 ms after the question shows (`approve::ARM`, as polkit agents do): the button disabled, `Message::Allow` refused until then | `e72a3a9` (+ `a2bf915`, a test) |
+| LOW 5 — a compact `Status` wiped a half-typed `--confirm` password | the confirm field is spared like the unlock field | `5bc0d71` |
+| LOW 6 — `Debug` of the editor and of `Message::Typed` printed personal data | redacting `Debug` (lengths and ids), `secret::Words` for the typed keys | `13fd7b2` |
+| INFO 7 — `--unlock --login` stays ignored (decided); the package must build `--release` (`panic = "abort"`) | in the switch checklist (below) | — |
+
+## Phase 4: the switch — checklist
+
+The merged window is `ewe-safe-app-next` beside the Tauri build. The switch makes it
+`ewe-safe-app` in the same package (`ewe-safe`), with the same contracts (the inventory above).
+Ewe Settings' "Phase 4" (`ewe-settings/docs/SETTINGS-LIBEWE.md`) is the model. In order:
+
+**Before**
+
+1. The owner's go. Tag the last Tauri commit **`tauri-final`** (the 0.5.3 references and
+   `mock-shots.sh` are regenerated from it).
+2. `fix/approve-fail-closed` (the daemon requires exit 0 **and** `allow` on stdout) lands first or
+   with the switch: the libewe `--approve` already prints `allow`, so it works with the old daemon
+   and the new one; the Tauri prompt must not ship with the new daemon (it prints nothing).
+3. A real pass on a throwaway VM (`ewe-os/run-iso.sh`), the real daemon, never the dev box: Setup
+   (both places), Import (1PUX, CSV, `op`), the editor of every kind, reveal and copy (the
+   clipboard history skipped, cleared after the setting), the Emergency Kit's Print… through the
+   portal, the file chooser (Import, Setup's Open a safe file…, Add a key file), Settings' writes
+   (ewe-conf hooks run, the daemon re-reads), the SSH page (turn on, Connect, Check, hosts, Your
+   ewe computers), Move SSH to ewe Safe; and every caller below. Fix what it finds on a
+   `safe/vm-fixes` branch.
+4. The lead's calls still open (below, "What the lead decides").
+
+**The names**
+
+- `window/Cargo.toml`: package and `[[bin]]` `ewe-safe-app-next` → **`ewe-safe-app`** (the
+  binary every caller runs: the CLI's `unlock_window` beside itself or on `PATH`, the daemon's
+  `--approve`, the plugins, ewe Web, ewe-browser, ewe-sync). The lib stays `safe_window`.
+- `app.rs` `Window::ID` `"ewe-safe-app-next"` → **`"ewe-safe"`**: 0.5.3's main window class (its
+  GTK prgname; the desktop entry's `StartupWMClass=ewe-safe`). libewe's `App::ID` documents
+  "binary = app id"; Safe is the exception (binary `ewe-safe-app`, app id `ewe-safe`), and the id
+  also names the single-instance bus name (`org.ewe.ewe_safe`; 0.5.3's
+  `io.github.prj786.ewe-safe.SingleInstance` — nothing calls it directly, only the binary), the
+  state folder and **the journal identifier of a panic**: `journalctl -t ewe-safe -p crit` (0.5.3:
+  `-t ewe-safe-app`) — say so in the vault's troubleshooting. `--version` names `ewe-safe`.
+- `Prompt::ID` stays **`ewe-safe-unlock`** (hyprland.lua's float rule, 560 × 200); titles
+  unchanged (`ewe Safe`, `Unlock ewe Safe`, `Confirm it’s you — ewe Safe`, `Allow the SSH key? —
+  ewe Safe`).
+- The scripts and this file's recipes: `target/*/ewe-safe-app-next` → `ewe-safe-app`
+  (`scripts/shots.sh`, `measure.sh`, `prompt-check.sh` usage), and the tests'
+  `CARGO_BIN_EXE_ewe-safe-app-next` (`tests/ssh.rs`, `tests/e2e.rs`).
+
+**The package** (`PKGBUILD`)
+
+- `build()`: the daemon and the CLI as today (`cargo build --release --locked` in the root); the
+  window **`cargo build --release --locked --manifest-path window/Cargo.toml`** (its own lock) —
+  no `npm ci`, no Tauri CLI (the "never a bare cargo build" comment goes). **Always `--release`**
+  (the security review's INFO 7): its profile is `panic = "abort"` (a panic never unwinds past a
+  prompt's answer: the process dies, the answer is no), fat LTO, stripped; the `fast` profile is
+  for shots only.
+- `check()`: also `cargo test --release --locked --manifest-path window/Cargo.toml` (needs no
+  display; `tests/daemon.rs`, `tests/e2e.rs` build and run the sandboxed daemon).
+- `package()`: `install -Dm755 window/target/release/ewe-safe-app "$pkgdir/usr/bin/ewe-safe-app"`;
+  `packaging/ewe-safe.desktop` unchanged; the PNG icons come from `app/src-tauri/icons/` today:
+  move `{32,64,128,256}x*.png` and `app/scripts/gen-icons.sh` to `packaging/icons/` first.
+- `depends`: drop `webkit2gtk-4.1`, `gtk3`; add `wayland`, `libxkbcommon` (winit opens them with
+  dlopen, as ewe Files' and Settings' PKGBUILDs list them); keep `wl-clipboard` (the daemon's
+  copy). The portals (file chooser, Print) come with ewe.
+- `makedepends`: `rust cargo git` (libewe is a git dependency) — no `nodejs`, `npm`.
+- `release.yml`: the Arch container's `pacman -S` list loses `nodejs npm webkit2gtk-4.1 gtk3
+  librsvg`; the `_tag`/`pkgver` rewrite and the release asset's name stay (ewe-repo's
+  `publish.yml` fetches it by name).
+
+**CI** (`.github/workflows/ci.yml`): the `app` job (WebKit stack, Node, `npm test`) becomes a
+`window` job: no WebKit, no Node; in `window/` `cargo fmt --check`, `cargo clippy --all-targets
+--locked -- -D warnings`, `cargo test --locked` (unset `SSH_AUTH_SOCK`; the daemon tests build
+the root's `ewe-safed`), the token lint (`cargo ewe lint`, libewe's devkit at the pinned rev).
+The headless-cage checks (`tests/e2e.rs`'s and `tests/ssh.rs`'s ignored tests,
+`scripts/prompt-check.sh`) need cage and wtype: run them on the lead's box per release.
+
+**What goes, what stays**
+
+- Goes: `app/` whole (the Svelte page, `src-tauri/`, `package.json`, the lock, the Vite and
+  Svelte configs, `.dev-mock/`), the root workspace's `exclude` entry for it; `window/scripts/
+  mock-shots.sh`, `mock-shot.py`, `vite.mock.config.mjs` (they serve `app/`: regenerate the
+  references from `tauri-final`).
+- Stays: `window/` (the window), `crates/` (daemon, CLI, store, client — unchanged),
+  `packaging/` (+ `icons/`), `window/scripts/{shots.sh,shot.sh,side.py,measure.sh,scenes.md,
+  prompt-check.sh}`, `window/demo/`.
+
+**What the callers need: nothing.** The same `/usr/bin/ewe-safe-app`, flags (`--show <id>`,
+`--new`, `--import`, `--ssh` handed to the running window; `--unlock`, `--confirm --reason`,
+`--approve` + `EWE_SAFE_APPROVE_*` as their own processes, the exit code the answer), app ids
+(`ewe-safe`, `ewe-safe-unlock`), protocol verbs and `[safe]` keys. Check each caller on the VM
+after the switch: the CLI's `ewe-safe unlock --ask` (and so the `ewe.safe` plugin's tile, the
+Passwords plugin's `ewe-pass unlock` — Super+P while locked —, the companion's `safe_unlock`,
+ewe Web, ewe-browser), `ewe-safe confirm --ask` from ewe-browser's card fill, the daemon's
+`--approve` on a real `git push` (Esc, Deny, Allow after half a second, the 60 s), the daemon's
+locked-keyring prompt (`--unlock --login`, ignored as in 0.5.3), the `ewe.safe` panel's `--show`
+and `--new`, the desktop actions `new-login` and `import`, `ewe.ssh`'s "Safe's SSH page"
+(`--ssh`), ewe-sync's Overview, ewe Web's `safe.open_app`.
+
+**Vault** (same change): `03-Components` (ewe Safe's window: native on libewe, the measured
+numbers, the journal tag `ewe-safe`), `01-Overview/Roadmap and Status.md` + `Version Ledger.md`
+(ewe-safe's next version), the Decision Index for the decided differences (the prompts fail
+closed and read only what they show; Edit loads its secrets masked; Allow arms after 500 ms; the
+approve names are cleaned), `Troubleshooting Knowledge.md` (the panic journal tag; libewe's
+renderer glitch below), `ewe-facts.json` (ewe-safe's window toolkit); `vault-check.sh` green.
+
+**What the lead decides before the switch**
+
+1. **Ctrl+N**: 0.5.3 makes a new login on any list (`newItem()`); the phase-2 ask said "the
+   list's kind". Kept as 0.5.3 (rule 1) — change only if wanted.
+2. **The main window's app id** `ewe-safe` (0.5.3's class) with the binary `ewe-safe-app`: the
+   journal tag of a panic moves from `ewe-safe-app` to `ewe-safe` (above).
+3. **The Emergency Kit printed as a PDF** through the portal's Print (not WebKit's print of the
+   page: Helvetica/Courier, no tile) — accepted in phase 2; check it on a real printer on the VM.
+4. The order with `fix/approve-fail-closed` (above, Before 2).
 
 ## Status
 
@@ -927,3 +1167,24 @@ Phase 2, the items slice (built app-side, in `screens/edit/widgets.rs`):
   (the kit's print; no new crate in the lock); `screens/setup/look.rs` holds the page parts the
   ssh slice draws too (page head and body, sections, alerts, choice cards) — `parts::kit` at the
   merge.
+
+- 2026-12-13: phase 3 on `int/safe-phase2` (`.wt/safe-int`, from the slices' merge `97a7a92`):
+  **one app** — the slices' copies are one set of parts (`parts::{kit, layer, form, pick}`,
+  "Architecture (phase 3)"), the shared asks applied (each prompt focuses only in its own process;
+  `compact_shell` shared; toasts over the scrim; the editor's foot at the column's bottom for a new
+  SSH key too; Esc closes the editor from a field; Ctrl+N kept as 0.5.3's new login; per-scene
+  tool answers in the demo, no replays; an empty follow is no task). **The Fable security review**
+  (FIX FIRST, nothing fails open, no leak): every finding fixed with a regression test
+  ("The security review"). **Parity**: all 272 scenes × 2 themes shot and looked at beside 0.5.3
+  (4.4 % of pixels differ on average; `…/scratchpad/safe-port/int/report.md`); the refactor's
+  changes against the phase-2 shots checked pixel for pixel; fixed on the way: the alerts' 1 px
+  and description colour, "Your ewe computers" without ewe-remote, `prompt-approve-forwarded`'s
+  host, `item-ssh-key-agent`'s keys, the toasts held in shots, the SSH scenes' step timing.
+  **End to end** (`tests/e2e.rs`): Setup → a login and a card → edit → lock → unlock → reveal → an
+  SSH key → a `[safe]` write through a fake ewe-conf, against a real sandboxed `ewe-safed`; the
+  prompts as processes in a headless cage against it (`--unlock`, `--approve`, `--confirm`), plus
+  `scripts/prompt-check.sh` and `tests/ssh.rs`'s real `--approve`: all pass. **Measured** (above,
+  a busy box). Tests: 48 unit, 33 flows, 6 secrets, 2 daemon, 1 e2e (+1 in a cage), 28 items,
+  21 setup, 26 ssh — fmt, clippy `-D warnings`, `cargo ewe lint` clean; the root workspace's tests
+  pass. Next: the lead's calls in "Phase 4: the switch — checklist", then the switch when the
+  owner says.
