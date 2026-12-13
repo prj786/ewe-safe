@@ -261,7 +261,7 @@ pub fn typing() -> Subscription<Message> {
             let t = text.to_string();
             let printable =
                 t.chars().count() == 1 && t.chars().all(|c| !c.is_control() && c != ' ');
-            printable.then_some(Message::Typed(t))
+            printable.then_some(Message::Typed(crate::secret::Words(t)))
         }
         _ => None,
     })

@@ -63,6 +63,30 @@ impl Secret {
     }
 }
 
+/// Personal text that isn't a secret — a title, a user name, a card's
+/// holder, an address part, keys typed to search: never in a log either.
+/// `Debug` says how long it is and nothing more (as [`redacted`] does for a
+/// `&str`).
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Words(pub String);
+
+impl std::fmt::Debug for Words {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Words({})", self.0.chars().count())
+    }
+}
+
+/// `s` for a `Debug` impl: its length only.
+pub fn redacted(s: &str) -> impl std::fmt::Debug + '_ {
+    struct R<'a>(&'a str);
+    impl std::fmt::Debug for R<'_> {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "‹{}›", self.0.chars().count())
+        }
+    }
+    R(s)
+}
+
 impl std::fmt::Debug for Secret {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Secret(…)")

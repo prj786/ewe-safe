@@ -587,6 +587,79 @@ fn while_an_edit_loads_its_secret_fields_take_no_typing() {
 }
 
 #[test]
+fn the_editor_and_its_messages_print_no_personal_data() {
+    // a title, a user name, a card's holder and expiry, an address: not
+    // secrets, but nothing a log should hold
+    const PERSONAL: &[&str] = &[
+        "Ewe Bank savings",
+        "sam.shepherd@example.org",
+        "Samantha Q Shepherd",
+        "09/31",
+        "742 Evergreen Terrace",
+        "Springfield",
+        "zzqx-typed",
+    ];
+    let tap = Tap::unlocked();
+    let mut run = Runner::new();
+    let mut a = started(&tap, &mut run);
+    // a login edit
+    run.send(&mut a, select(GITHUB));
+    run.settle(&mut a, STEP);
+    run.send(&mut a, detail(D::Edit));
+    run.settle(&mut a, STEP);
+    run.send(&mut a, e(E::Title(PERSONAL[0].into())));
+    run.send(&mut a, e(E::Username(PERSONAL[1].into())));
+    run.send(&mut a, e(E::UrlText("https://bank.example.org/sam".into())));
+    run.send(&mut a, e(E::TagText("savings-sam".into())));
+    let login = debug(&a.screens.edit);
+    // a new card
+    run.send(&mut a, new_of(Kind::Card));
+    run.settle(&mut a, STEP);
+    run.send(&mut a, e(E::Holder(PERSONAL[2].into())));
+    run.send(&mut a, e(E::Expiry(PERSONAL[3].into())));
+    let card = debug(&a.screens.edit);
+    // a new address
+    run.send(&mut a, new_of(Kind::Address));
+    run.settle(&mut a, STEP);
+    run.send(&mut a, e(E::Part(2, PERSONAL[4].into())));
+    run.send(&mut a, e(E::Part(4, PERSONAL[5].into())));
+    let address = debug(&a.screens.edit);
+    // keys typed to search
+    let typed = format!(
+        "{:?}",
+        Message::Typed(safe_window::secret::Words(PERSONAL[6].into()))
+    );
+    // the editor's own messages (the list's replies are the daemon's JSON)
+    let edits: Vec<&Message> = run
+        .log
+        .iter()
+        .filter(|m| matches!(m, Message::Screen(ScreenMsg::Edit(_))))
+        .collect();
+    assert!(!edits.is_empty());
+    let sent = format!(
+        "{:?}",
+        [
+            e(E::Title(PERSONAL[0].into())),
+            e(E::Holder(PERSONAL[2].into())),
+            e(E::Part(4, PERSONAL[5].into())),
+            e(E::Saved(1, PERSONAL[0].into(), Reply(json!({"ok": true})))),
+        ]
+    );
+    let dump = format!("{login} {card} {address} {typed} {edits:?} {sent}");
+    for p in PERSONAL
+        .iter()
+        .chain(["GitHub", "sam-shepherd", "bank.example.org", "savings-sam"].iter())
+    {
+        assert!(!dump.contains(p), "{p} printed");
+    }
+    // what it does print: the shape, the lengths
+    assert!(
+        login.contains("title: ‹16›") && typed.contains("Words(10)"),
+        "{login} {typed}"
+    );
+}
+
+#[test]
 fn a_lock_wipes_the_editor_and_its_secrets() {
     let tap = Tap::unlocked();
     let mut run = Runner::new();

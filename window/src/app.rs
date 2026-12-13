@@ -81,8 +81,8 @@ pub enum Message {
     Toast(ToastEvent),
     /// A key nobody took: Ctrl+F, Ctrl+N, Esc, …
     Key(KeyAct),
-    /// A printable key nobody took: type to search.
-    Typed(String),
+    /// A printable key nobody took: type to search (`Debug` prints no key).
+    Typed(crate::secret::Words),
     /// The prompt is done: its answer (0 yes, 1 no). In `--approve` only
     /// [`Message::Allow`] is a yes.
     Quit(i32),
@@ -349,7 +349,7 @@ impl Safe {
                 None => Task::none(),
             },
             Message::Key(k) => crate::screens::key(self, k),
-            Message::Typed(s) => crate::screens::typed(self, s),
+            Message::Typed(s) => crate::screens::typed(self, s.0),
             Message::Quit(_) if self.answer.is_some() => Task::none(),
             Message::Quit(code) => {
                 self.answer = Some(code);

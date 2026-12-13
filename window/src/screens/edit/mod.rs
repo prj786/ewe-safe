@@ -118,8 +118,10 @@ pub struct WasCard {
     pub brand: String,
 }
 
-/// ItemEdit.svelte's own variables, for the editor that is open.
-#[derive(Debug, Default)]
+/// ItemEdit.svelte's own variables, for the editor that is open. Its
+/// `Debug` prints no personal data (the item's title, the user name, a
+/// card's holder and expiry, an address): lengths and ids only.
+#[derive(Default)]
 pub struct State {
     /// What this editor was opened for; None while none is open.
     pub open: Option<Editing>,
@@ -176,7 +178,9 @@ pub struct State {
     pub picks: u64,
 }
 
-#[derive(Debug, Clone)]
+/// What the editor hears. Its `Debug` prints no personal data: what is
+/// typed shows as its length, an answer as ok or not.
+#[derive(Clone)]
 pub enum Msg {
     /// `show` answered for opening `seq`.
     Shown(u64, Box<Result<Shown, Reply>>),
@@ -219,6 +223,93 @@ pub enum Msg {
     Cancel,
     /// A scene's `scrollEnd`.
     ScrollEnd,
+}
+
+impl std::fmt::Debug for State {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use crate::secret::redacted as r;
+        let lens = |v: &[String]| v.iter().map(|x| x.chars().count()).collect::<Vec<_>>();
+        f.debug_struct("edit::State")
+            .field("open", &self.open)
+            .field("seq", &self.seq)
+            .field("kind", &self.kind)
+            .field("new", &self.new)
+            .field("was", &self.was.as_ref().map(|w| &w.id))
+            .field("title", &r(&self.title))
+            .field("username", &r(&self.username))
+            .field("password", &self.password)
+            .field("show_pw", &self.show_pw)
+            .field("urls", &lens(&self.urls))
+            .field("apps", &self.apps.len())
+            .field("tags", &lens(&self.tags))
+            .field("notes", &self.notes)
+            .field("url_text", &r(&self.url_text))
+            .field("tag_text", &r(&self.tag_text))
+            .field("pwgen", &self.pwgen)
+            .field("picker", &self.picker.as_ref().map(Vec::len))
+            .field("saving", &self.saving)
+            .field("error", &r(&self.error))
+            .field("was_password", &self.was_password)
+            .field("was_notes", &self.was_notes)
+            .field("number", &self.number)
+            .field("code", &self.code)
+            .field("pin", &self.pin)
+            .field("holder", &r(&self.holder))
+            .field("expiry", &r(&self.expiry))
+            .field("brand", &self.brand)
+            .field("show", &(self.show_number, self.show_code, self.show_pin))
+            .field("was_card", &self.was_card)
+            .field("addr", &lens(&self.addr))
+            .field("was_addr", &lens(&self.was_addr))
+            .field("loading", &self.loading)
+            .field("touched", &self.touched)
+            .field("rolls", &self.rolls)
+            .field("picks", &self.picks)
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for Msg {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use crate::secret::redacted as r;
+        let ok = |good: bool| if good { "ok" } else { "error" };
+        match self {
+            Msg::Shown(n, res) => write!(f, "Shown({n}, {})", ok(res.is_ok())),
+            Msg::Revealed(n, field, res) => write!(f, "Revealed({n}, {field}, {})", ok(res.is_ok())),
+            Msg::Title(v) => write!(f, "Title({:?})", r(v)),
+            Msg::Username(v) => write!(f, "Username({:?})", r(v)),
+            Msg::Password(v) => write!(f, "Password({v:?})"),
+            Msg::TogglePassword => f.write_str("TogglePassword"),
+            Msg::Number(v) => write!(f, "Number({v:?})"),
+            Msg::ToggleNumber => f.write_str("ToggleNumber"),
+            Msg::Expiry(v) => write!(f, "Expiry({:?})", r(v)),
+            Msg::Code(v) => write!(f, "Code({v:?})"),
+            Msg::ToggleCode => f.write_str("ToggleCode"),
+            Msg::Holder(v) => write!(f, "Holder({:?})", r(v)),
+            Msg::Pin(v) => write!(f, "Pin({v:?})"),
+            Msg::TogglePin => f.write_str("TogglePin"),
+            Msg::Brand(v) => write!(f, "Brand({v:?})"),
+            Msg::Part(n, v) => write!(f, "Part({n}, {:?})", r(v)),
+            Msg::UrlText(v) => write!(f, "UrlText({:?})", r(v)),
+            Msg::AddUrl => f.write_str("AddUrl"),
+            Msg::RemoveUrl(v) => write!(f, "RemoveUrl({:?})", r(v)),
+            Msg::TagText(v) => write!(f, "TagText({:?})", r(v)),
+            Msg::AddTag => f.write_str("AddTag"),
+            Msg::RemoveTag(v) => write!(f, "RemoveTag({:?})", r(v)),
+            Msg::Pick => f.write_str("Pick"),
+            Msg::Picked(n, res) => write!(f, "Picked({n}, {})", ok(res.ok())),
+            Msg::AddApp(v) => write!(f, "AddApp({v:?})"),
+            Msg::RemoveApp(v) => write!(f, "RemoveApp({v:?})"),
+            Msg::ClosePicker => f.write_str("ClosePicker"),
+            Msg::Notes(e) => write!(f, "Notes({e:?})"),
+            Msg::ToggleGen => f.write_str("ToggleGen"),
+            Msg::Gen(g) => write!(f, "Gen({g:?})"),
+            Msg::Save => f.write_str("Save"),
+            Msg::Saved(n, name, res) => write!(f, "Saved({n}, {:?}, {})", r(name), ok(res.ok())),
+            Msg::Cancel => f.write_str("Cancel"),
+            Msg::ScrollEnd => f.write_str("ScrollEnd"),
+        }
+    }
 }
 
 pub(crate) fn m(msg: Msg) -> Message {
