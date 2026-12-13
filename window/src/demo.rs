@@ -822,7 +822,8 @@ pub fn scene_start(s: &mut Safe, scene: &str) -> Task<Message> {
         // `__shot.detail()`: the item column, also in a narrow window
         ui.detail = true;
     }
-    after(Duration::from_millis(600), Message::Shot)
+    // the reference shots ran their steps 0.6 s after the page was ready
+    after(Duration::from_millis(600), Message::Shot) // ewe-lint: allow(raw-duration)
 }
 
 /// The scene's steps once the window has its answers (what the reference

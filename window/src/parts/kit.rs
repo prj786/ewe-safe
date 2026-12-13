@@ -85,10 +85,11 @@ pub fn toasts(cx: &Cx) -> Option<Element<'_, Message>> {
             .height(Length::Fill)
             .align_right(Length::Fill)
             .align_bottom(Length::Fill)
+            // libewe's toast keeps `slide-offset` under it for its rise
             .padding(Padding {
                 top: 0.0,
                 right: s.space_md + s.space_s,
-                bottom: s.space_md,
+                bottom: (s.space_md - ewe::theme::tokens().motion.slide_offset).max(0.0),
                 left: 0.0,
             })
             .into(),

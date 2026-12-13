@@ -31,7 +31,13 @@ pub struct State {
     /// New's menu is open.
     pub new_menu: bool,
     pub detail: Detail,
+    /// The long list's selection (its keyboard cursor), kept in step with
+    /// `cx.ui.selected`.
+    pub sel: ewe::selection::Selection,
 }
+
+/// From this many rows the list is virtual: only the rows in view are built.
+pub const VIRTUAL_FROM: usize = 200;
 
 #[derive(Debug, Clone)]
 pub enum Msg {
@@ -60,6 +66,10 @@ pub enum Msg {
     Import,
     /// The item column to its end (a scene's `scrollEnd`).
     ScrollEnd,
+    /// A long list (the virtual one): a click or the keys on row n.
+    Picked(ewe::selection::Pick),
+    /// Enter on the long list's row n: the password.
+    Activated(usize),
     Detail(detail::Msg),
 }
 
@@ -78,6 +88,11 @@ pub fn new_id() -> Id {
 /// The item column's scroll area.
 pub fn detail_scroll_id() -> Id {
     Id::new("items-detail-scroll")
+}
+
+/// The list's scroll area (a short list's).
+pub fn list_scroll_id() -> Id {
+    Id::new("items-list-scroll")
 }
 
 pub fn row_id(id: &str) -> Id {
@@ -382,10 +397,31 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             cx.ui.go(View::Import);
             Task::none()
         }
-        Msg::ScrollEnd => operation::snap_to(
-            detail_scroll_id(),
-            operation::RelativeOffset { x: 0.0, y: 1.0 },
-        ),
+        Msg::Picked(p) => {
+            use ewe::selection::Pick;
+            let (n, click) = match p {
+                Pick::Click(n, _) => (n, true),
+                Pick::Move(n, _) => (n, false),
+                _ => return Task::none(),
+            };
+            if let Some(id) = shown(cx).get(n).map(|i| i.id.clone()) {
+                cx.ui.selected = Some(id);
+                cx.ui.editing = None;
+                if click {
+                    cx.ui.detail = true;
+                }
+            }
+            Task::none()
+        }
+        Msg::Activated(n) => match shown(cx).get(n).map(|i| i.id.clone()) {
+            Some(id) => update(st, cx, Msg::RowEnter(id)),
+            None => Task::none(),
+        },
+        // a scene's `scrollEnd`: every scroll area of the view to its end
+        Msg::ScrollEnd => Task::batch([
+            operation::snap_to(list_scroll_id(), operation::RelativeOffset { x: 0.0, y: 1.0 }),
+            operation::snap_to(detail_scroll_id(), operation::RelativeOffset { x: 0.0, y: 1.0 }),
+        ]),
         Msg::Detail(dm) => {
             let item = current_for_detail(cx).cloned();
             detail::update(&mut st.detail, cx, item.as_ref(), dm)
@@ -403,6 +439,16 @@ fn current_for_detail(cx: &Cx) -> Option<&Item> {
 /// facts; no item, an editor, another view or a locked safe drops what was
 /// shown.
 pub fn follow(st: &mut State, cx: &mut Cx, on: Showing) -> Task<Message> {
+    // the long list's cursor follows the selection
+    let list = shown(cx);
+    if list.len() >= VIRTUAL_FROM {
+        let cur = current(cx).map(|c| c.id.clone());
+        let at = list.iter().position(|i| Some(&i.id) == cur.as_ref());
+        st.sel = match at {
+            Some(n) => ewe::selection::Selection::with(ewe::selection::Mode::Single, n),
+            None => ewe::selection::Selection::single(),
+        };
+    }
     let shows_detail = on == Showing::Open(View::Items) && cx.ui.editing.is_none();
     let item = if shows_detail { current(cx).cloned() } else { None };
     match item {
@@ -616,11 +662,10 @@ fn banner(cx: &Cx) -> Element<'_, Message> {
 }
 
 /// One list row.
-fn list_row<'a>(i: &'a Item, cx: &'a Cx, on: bool) -> Element<'a, Message> {
-    let t = ewe::theme::tokens();
-    let s = t.size;
-    let editing = cx.ui.editing.is_some();
-    let selected = on && !editing;
+/// A row's content (the letter tile, the title and its second line, an
+/// Expired badge) with its 32px minimum height.
+fn row_content<'a>(i: &'a Item, cx: &'a Cx, selected: bool) -> Element<'a, Message> {
+    let s = ewe::theme::tokens().size;
     let letter = (i.kind == Kind::Login).then(|| format::letter(&i.title));
     let lead = kit::letter_tile(letter, kind_icon(i.kind), selected);
     let texts = column![
@@ -643,9 +688,18 @@ fn list_row<'a>(i: &'a Item, cx: &'a Cx, on: bool) -> Element<'a, Message> {
         inner = inner.push(badge("Expired").tone(Tone::Warning));
     }
     // `min-height: control-lg`: a strut of that height (no width) beside it
-    let line = row![space().height(s.control_lg - 2.0 * s.space_xs), inner]
+    row![space().height(s.control_lg - 2.0 * s.space_xs), inner]
         .spacing(0)
-        .align_y(Alignment::Center);
+        .align_y(Alignment::Center)
+        .into()
+}
+
+/// One list row: a button, one stop of the list's focus group.
+fn list_row<'a>(i: &'a Item, cx: &'a Cx, on: bool) -> Element<'a, Message> {
+    let t = ewe::theme::tokens();
+    let s = t.size;
+    let selected = on && cx.ui.editing.is_none();
+    let line = row_content(i, cx, selected);
     let b = iced_button(line)
         .padding(Padding::from([s.space_xs, s.space_s]))
         .width(Length::Fill)
@@ -659,15 +713,13 @@ fn list_row<'a>(i: &'a Item, cx: &'a Cx, on: bool) -> Element<'a, Message> {
         .into()
 }
 
-/// The list's width (`.safe-listcol`): `12 × control-sm + space-md`, at
-/// 900px `10 × control-sm + space-md`, at 640px the pane's.
+/// The list's width (`.safe-listcol`): `12 × control-sm + space-md`; at
+/// 640px the pane's. (app.css' 900px rule for `10 × control-sm` comes before
+/// `.safe-listcol`'s own and never wins: 0.5.3 kept 304px, so does this.)
 fn list_width(cx: &Cx) -> Length {
     let s = ewe::theme::tokens().size;
-    let tier = cx.tier();
-    if tier.narrow {
+    if cx.tier().narrow {
         Length::Fill
-    } else if tier.rail_icons {
-        Length::Fixed(10.0 * s.control_sm + s.space_md)
     } else {
         Length::Fixed(12.0 * s.control_sm + s.space_md)
     }
@@ -685,10 +737,8 @@ fn detail_width(cx: &Cx, window: f32) -> f32 {
     };
     let list = if tier.narrow {
         0.0
-    } else if tier.rail_icons {
-        10.0 * s.control_sm + s.space_md
     } else {
-        12.0 * s.control_sm + s.space_md
+        12.0 * s.control_sm + s.space_md + ewe::theme::tokens().shape.border_1
     };
     // the pane's inset and edges, the detail's own padding
     let pad = if tier.narrow {
@@ -848,20 +898,54 @@ fn split<'a>(
     let tier = cx.tier();
     let f = &cx.ui.filter;
     let q = cx.ui.query.trim().to_string();
-    let editing = cx.ui.editing.as_ref();
-    let is_detail = cx.ui.detail || editing.is_some();
+    let editing = cx.ui.editing.is_some();
+    let is_detail = cx.ui.detail || editing;
 
-    // the list
+    // the list: a column of buttons in one focus group, or — long — the
+    // virtual list (only the rows in view are built)
     let list: Element<'a, Message> = if shown.is_empty() {
         let words = if q.is_empty() {
             format!("No {} yet.", title(cx).to_lowercase())
         } else {
             format!("Nothing matches “{q}”.")
         };
-        container(md(words).class(TextClass::Secondary))
+        let empty = container(md(words).class(TextClass::Secondary))
             .padding(Padding::from([s.space_md, s.space_s]))
-            .center_x(Length::Fill)
-            .into()
+            .center_x(Length::Fill);
+        scrolled(empty.into())
+    } else if shown.len() >= VIRTUAL_FROM {
+        let rows: Vec<&'a Item> = shown.to_vec();
+        let list = ewe::widget::virtual_list::virtual_list(rows.len(), move |n| {
+            let i = rows[n];
+            let on = cur.is_some_and(|c| c.id == i.id) && !editing;
+            container(row_content(i, cx, on))
+                .padding(Padding::from([s.space_xs, s.space_s]))
+                .width(Length::Fill)
+                .class(if on {
+                    ewe::theme::Container::Custom(Box::new(|_| {
+                        let t = ewe::theme::tokens();
+                        ewe::iced::widget::container::Style {
+                            background: Some(ewe::theme::bg(t.color.accent_subtle)),
+                            border: ewe::iced::Border {
+                                radius: t.shape.secondary.into(),
+                                ..ewe::iced::Border::default()
+                            },
+                            ..Default::default()
+                        }
+                    }))
+                } else {
+                    ewe::theme::Container::Transparent
+                })
+                .into()
+        })
+        .row_height(s.control_xl)
+        .gap(s.space_xxs)
+        .selection(&st.sel)
+        .on_select(|p| m(Msg::Picked(p)))
+        .on_activate(|n| m(Msg::Activated(n)))
+        .id("items-list")
+        .height(Length::Fill);
+        container(list).padding(s.space_s).height(Length::Fill).into()
     } else {
         let mut rows = Column::new().spacing(s.space_xxs).width(Length::Fill);
         for i in shown {
@@ -878,26 +962,57 @@ fn split<'a>(
                     .padding(s.space_s),
             );
         }
-        c.into()
+        scrolled(c.into())
     };
-    let list = scrollable(container(list).padding(s.space_s).width(Length::Fill))
-        .direction(kit::thin_scrollbar())
-        .width(Length::Fill)
-        .height(Length::Fill);
-    let listcol = container(list)
-        .width(list_width(cx))
-        .height(Length::Fill);
+    let listcol = container(list).width(list_width(cx)).height(Length::Fill);
     let listcol: Element<'a, Message> = if tier.narrow {
         listcol.into()
     } else {
-        row![listcol, ewe::iced::widget::rule::vertical(t.shape.border_1).class(ewe::theme::Divider::Subtle)]
-            .height(Length::Fill)
-            .into()
+        row![
+            listcol,
+            ewe::iced::widget::rule::vertical(t.shape.border_1).class(ewe::theme::Divider::Subtle)
+        ]
+        .height(Length::Fill)
+        .into()
     };
 
-    // the item
-    let window_w = cx.window_width.get();
-    let dw = detail_width(cx, window_w);
+    if tier.narrow {
+        if is_detail {
+            detail_column(st, edit, ssh, cx, cur)
+        } else {
+            listcol
+        }
+    } else {
+        row![listcol, detail_column(st, edit, ssh, cx, cur)]
+            .height(Length::Fill)
+            .into()
+    }
+}
+
+/// The list's own scroll area, `space-s` inside it.
+fn scrolled<'a>(content: Element<'a, Message>) -> Element<'a, Message> {
+    let s = ewe::theme::tokens().size;
+    scrollable(container(content).padding(s.space_s).width(Length::Fill))
+        .id(list_scroll_id())
+        .direction(kit::thin_scrollbar())
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into()
+}
+
+/// The item column (`.safe-detail`): the item, its editor, or a new SSH key.
+fn detail_column<'a>(
+    st: &'a State,
+    edit: &'a super::edit::State,
+    ssh: &'a super::ssh::State,
+    cx: &'a Cx,
+    cur: Option<&'a Item>,
+) -> Element<'a, Message> {
+    let s = ewe::theme::tokens().size;
+    let tier = cx.tier();
+    let f = &cx.ui.filter;
+    let editing = cx.ui.editing.as_ref();
+    let dw = detail_width(cx, cx.window_width.get());
     let mut dcol = Column::new().spacing(s.space_md).width(Length::Fill);
     if tier.narrow && editing.is_none() {
         dcol = dcol.push(
@@ -925,21 +1040,12 @@ fn split<'a>(
     } else {
         Padding::from([s.space_md + s.space_xs, s.space_lg - s.space_xs])
     };
-    let detail_col = scrollable(container(dcol).padding(pad).width(Length::Fill))
+    scrollable(container(dcol).padding(pad).width(Length::Fill))
         .id(detail_scroll_id())
         .direction(kit::thin_scrollbar())
         .width(Length::Fill)
-        .height(Length::Fill);
-
-    if tier.narrow {
-        if is_detail {
-            container(detail_col).width(Length::Fill).height(Length::Fill).into()
-        } else {
-            listcol
-        }
-    } else {
-        row![listcol, detail_col].height(Length::Fill).into()
-    }
+        .height(Length::Fill)
+        .into()
 }
 
 pub fn scene(_st: &mut State, _cx: &mut Cx, _scene: &str) -> Task<Message> {

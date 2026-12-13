@@ -518,7 +518,7 @@ fn label_w() -> f32 {
 
 /// One line of the grid (`.safe-kv__row`): label, value, actions.
 fn kv_row<'a>(
-    label: Element<'a, Message>,
+    label: Option<Element<'a, Message>>,
     value: Element<'a, Message>,
     actions: Vec<Element<'a, Message>>,
     top: bool,
@@ -539,15 +539,23 @@ fn kv_row<'a>(
     let t = ewe::theme::tokens();
     let strut = space().height(s.control_xl - 2.0 * s.space_xs - t.shape.border_1);
     let line: Element<'a, Message> = if stacked {
-        // a narrow item column: the label goes above its value
-        column![
-            label,
+        // a narrow item column: the label goes above its value (an empty
+        // label — a second website — takes no line)
+        let mut col = column![].width(Length::Fill);
+        if let Some(l) = label {
+            col = col.push(l);
+        }
+        col = col.push(
             ewe::iced::widget::row![container(value).width(Length::Fill), acts]
                 .spacing(gap)
-                .align_y(align)
-        ]
-        .into()
+                .align_y(align),
+        );
+        ewe::iced::widget::row![strut, col]
+            .spacing(0)
+            .align_y(Alignment::Center)
+            .into()
     } else {
+        let label: Element<'a, Message> = label.unwrap_or_else(|| space().into());
         let label = if top {
             container(label).width(label_w()).padding(Padding {
                 top: s.space_xxs,
@@ -572,8 +580,10 @@ fn kv_row<'a>(
         .into()
 }
 
-fn label<'a>(words: impl Into<String>) -> Element<'a, Message> {
-    sm(words).class(TextClass::Secondary).into()
+/// A row's label; none for "" (a second website's row).
+fn label<'a>(words: impl Into<String>) -> Option<Element<'a, Message>> {
+    let words = words.into();
+    (!words.is_empty()).then(|| sm(words).class(TextClass::Secondary).into())
 }
 
 fn value<'a>(words: impl Into<String>) -> Element<'a, Message> {

@@ -650,3 +650,44 @@ fn the_view_never_draws_a_hidden_secret() {
     assert!(!ui.has_text("Tq7!vR2#mZp9wL4@xK8s"));
     let _ = w.title();
 }
+
+#[test]
+fn a_long_list_is_virtual_and_picks_and_copies_as_the_short_one() {
+    let demo = safe_window::demo::Demo::for_scene("main", true);
+    {
+        let mut st = demo.state.lock().unwrap();
+        for n in 0..300 {
+            st.items.push(json!({
+                "id": format!("0b6d2a1c-f{n:03}-4c3d-8e9f-0a1b2c3d4e0f"), "kind": "login",
+                "title": format!("Site {n:03}"), "username": "sam", "urls": [], "apps": [], "tags": [],
+                "folder": "", "has_password": true, "has_otp": false, "_password": "fake-pw", "_notes": "",
+            }));
+        }
+    }
+    let tap = Tap::new(demo);
+    let mut run = Runner::new();
+    let mut a = started(&tap, &mut run);
+    assert!(items::shown(&a.cx).len() >= items::VIRTUAL_FROM);
+    // a login far down the list
+    let n = items::shown(&a.cx)
+        .iter()
+        .position(|i| i.title == "Site 150")
+        .unwrap();
+    let id = items::shown(&a.cx)[n].id.clone();
+    run.send(
+        &mut a,
+        Message::Screen(ScreenMsg::Items(items::Msg::Picked(
+            ewe::selection::Pick::Click(n, Default::default()),
+        ))),
+    );
+    run.settle(&mut a, STEP);
+    assert_eq!(a.cx.ui.selected.as_deref(), Some(id.as_str()));
+    assert_eq!(a.screens.items.sel.focus(), Some(n));
+    tap.take();
+    run.send(
+        &mut a,
+        Message::Screen(ScreenMsg::Items(items::Msg::Activated(n))),
+    );
+    run.settle(&mut a, STEP);
+    assert_eq!(tap.of("copy").len(), 1, "{:?} {:?}", tap.names(), a.cx.said);
+}
