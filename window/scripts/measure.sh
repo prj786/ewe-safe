@@ -76,7 +76,14 @@
 # the one on your PATH); PERF_NO_DAEMON=1; PERF_KEEP=<dir> keeps each run's
 # app log and its first/painted/typed/settled frames as PNGs there;
 # PERF_STUBS=<dir> goes on PATH right after the stand-ins (logging stubs of
-# your own).
+# your own); PERF_SCREENS=1 visits every screen (below).
+#
+# PERF_SCREENS=1 (with PERF_SETTLE ≥ 14): the stand-in answers as an OPEN
+# safe with a few made-up items (a login, a note, a card, an SSH key; no
+# secret: `reveal` answers `locked`), and once the window is up, second
+# launches hand it `--show <login>`, `--new`, `--import`, `--ssh` and
+# `--show <card>`, 2 s apart (the single instance on the run's own session
+# bus): the PSS at +PERF_SETTLE is then "after every screen".
 set -euo pipefail
 [ $# -ge 2 ] || { echo "usage: $0 <binary> <xdg-config-dir> [app args…]" >&2; exit 1; }
 bin=$(command -v "$1" || true); cfg_src=$2; shift 2
@@ -138,16 +145,42 @@ PY
   ln -sf "$home/.local/share/ewe/bin/$t" "$shims/$t"
 done
 
-# the stand-in daemon: docs/PROTOCOL.md's socket, a set-up LOCKED safe
+# the stand-in daemon: docs/PROTOCOL.md's socket, a set-up LOCKED safe (an
+# OPEN one with made-up items under PERF_SCREENS)
 cat > "$home/.measure-safed.py" <<'PY'
 import json, os, socket, sys, threading
 path = sys.argv[1]
-STATUS = {"ok": True, "set_up": True, "locked": True, "read_only": False,
+OPEN = os.environ.get("SCREENS") == "1"
+STATUS = {"ok": True, "set_up": True, "locked": not OPEN, "read_only": False,
           "place": {"kind": "nextcloud", "location": "ewe/safe/passwords.kdbx", "guarded": True},
           "unlock_methods": ["password"], "login": {"enabled": False, "session_open": False},
-          "items": None, "version": "measure",
+          "items": 4 if OPEN else None, "version": "measure",
           "sync": {"state": "in-sync", "last": None, "by_machine": None, "pending": False, "warning": None}}
-def answer(verb):
+def item(i, kind, title, **kw):
+    v = {"id": "00000000-0000-4000-8000-00000000000%d" % i, "kind": kind, "title": title, "username": "",
+         "urls": [], "apps": [], "tags": [], "folder": "", "has_password": False, "has_otp": False,
+         "modified": "2026-12-13T06:00:00Z", "passkey": None, "ssh": None, "card": None, "address": None}
+    v.update(kw)
+    return v
+ITEMS = [
+    item(1, "login", "Example", username="sam", urls=["https://example.org"], has_password=True),
+    item(2, "note", "A note"),
+    item(3, "card", "Visa •• 4242", card={"brand": "visa", "last4": "4242", "expiry": "2029-08",
+         "holder": "Sam", "has_number": True, "has_security_code": True, "has_pin": False}),
+    item(4, "ssh-key", "A key", ssh={"public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAImeasure measure",
+         "fingerprint": "SHA256:measure", "key_type": "ed25519", "agent": True,
+         "file": "~/.ssh/ewe-safe/key.pub", "last_used": None}),
+]
+def answer(verb, args=None):
+    args = args or {}
+    if OPEN:
+        if verb == "list": return {"ok": True, "items": [] if args.get("deleted") else ITEMS}
+        if verb == "show":
+            i = next((x for x in ITEMS if x["id"] == args.get("id")), None)
+            return {"ok": True, "item": i, "notes": ""} if i else {"ok": False, "error": "not-found", "message": "No item."}
+        if verb == "ssh-status": return {"ok": True, "enabled": False, "confirm": "once", "listening": False, "keys": 1, "locked": False, "points_here": False}
+        if verb == "ssh-hosts": return {"ok": True, "hosts": []}
+        if verb == "ssh-services": return {"ok": True, "services": []}
     if verb == "status": return STATUS
     if verb == "summary": return {"ok": True, "locked": True, "items": None, "sync_state": "in-sync"}
     if verb == "ping": return {"ok": True, "pong": True}
@@ -162,7 +195,7 @@ def serve(conn):
                 req = json.loads(line)
             except ValueError:
                 continue
-            rep = dict(answer(req.get("verb")), v=1, id=req.get("id"))
+            rep = dict(answer(req.get("verb"), req.get("args")), v=1, id=req.get("id"))
             f.write((json.dumps(rep) + "\n").encode()); f.flush()
 try:
     os.unlink(path)
@@ -191,6 +224,12 @@ fi
 start=${EPOCHREALTIME/./}
 "$0" "$@" > "$FRAMES/app.log" 2>&1 &
 app=$!
+if [ -n "$SCREENS" ]; then
+  ( for a in "--show 00000000-0000-4000-8000-000000000001" --new --import --ssh \
+             "--show 00000000-0000-4000-8000-000000000003"; do
+      sleep 2; "$0" $a >> "$FRAMES/app.log" 2>&1
+    done ) &
+fi
 if [ -n "$TYPER" ]; then ( while :; do "$TYPER" x 2>/dev/null; sleep 0.04; done ) & typer=$!; fi
 end=$((start + SETTLE * 1000000))
 i=0
@@ -334,6 +373,7 @@ for n in $(seq 1 "$total"); do
     XDG_CACHE_HOME="$home/.cache" XDG_STATE_HOME="$home/.local/state" \
     WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
     FRAMES="$rt/frames" SETTLE="$settle" TYPER="$typer" NO_DAEMON="${PERF_NO_DAEMON:-}" \
+    SCREENS="${PERF_SCREENS:-}" \
     dbus-run-session -- cage -- bash -c "$driver" "$bin" "$@" > "$rt/cage.log" 2>&1 || true
   if [ -s "$rt/frames/index" ]; then
     # the calibration frame is written beside the frames dir: keep it in the home

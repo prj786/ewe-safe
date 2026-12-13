@@ -32,7 +32,7 @@ use crate::app::Message;
 use crate::back::Reply;
 use crate::cx::Cx;
 use crate::demo::Demo;
-use crate::parts::kit::xs;
+use crate::parts::kit::{self, xs};
 use crate::screens::{Layers, Prompt, ScreenMsg, Showing};
 use crate::secret::Secret;
 
@@ -215,19 +215,6 @@ pub fn layers<'a>(_st: &'a State, _cx: &'a Cx) -> Layers<'a> {
     Layers::default()
 }
 
-fn helper_error<'a>(words: String) -> Element<'a, Message> {
-    let s = ewe::theme::tokens().size;
-    row![
-        icon("circle-x")
-            .px(s.line_xs)
-            .class(TextClass::Tone(Tone::Danger)),
-        xs(words).class(TextClass::Tone(Tone::Danger))
-    ]
-    .spacing(s.space_xs)
-    .align_y(Alignment::Start)
-    .into()
-}
-
 /// The `--confirm` window (`.safe-compact`): the shield tile, the reason as
 /// the title, the field and Confirm, a line under them.
 pub fn view<'a>(st: &'a State, cx: &'a Cx, reason: &'a str) -> Element<'a, Message> {
@@ -257,9 +244,9 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx, reason: &'a str) -> Element<'a, Messa
         .spacing(s.space_s)
         .align_y(Alignment::Center);
     let under: Element<'a, Message> = if st.wrong {
-        helper_error(WRONG.into())
+        kit::error_line(WRONG)
     } else if !st.error.is_empty() {
-        helper_error(st.error.clone())
+        kit::error_line(st.error.clone())
     } else {
         xs("Esc cancels.").class(TextClass::Muted).into()
     };

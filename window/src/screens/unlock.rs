@@ -329,17 +329,6 @@ fn switcher<'a>(st: &'a State, cx: &'a Cx) -> Option<Element<'a, Message>> {
     )
 }
 
-fn helper_error<'a>(words: String) -> Element<'a, Message> {
-    let s = ewe::theme::tokens().size;
-    row![
-        icon("circle-x").px(s.icon_sm).class(TextClass::Tone(Tone::Danger)),
-        xs(words).class(TextClass::Tone(Tone::Danger))
-    ]
-    .spacing(s.space_xs)
-    .align_y(Alignment::Center)
-    .into()
-}
-
 const WRONG: &str = "Wrong password. Check Caps Lock and try again.";
 
 /// In the window's pane: the rail stays, so unlocking moves nothing.
@@ -533,9 +522,9 @@ pub fn compact<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
         .align_y(Alignment::Center);
     let mut rest: Vec<Element<'a, Message>> = vec![fieldrow.into()];
     if st.wrong {
-        rest.push(helper_error(WRONG.into()));
+        rest.push(kit::error_line(WRONG));
     } else if !st.error.is_empty() {
-        rest.push(helper_error(st.error.clone()));
+        rest.push(kit::error_line(st.error.clone()));
     } else {
         rest.push(
             xs("Esc closes this. The Super+P picker opens again once ewe Safe is unlocked.")

@@ -352,21 +352,28 @@ pub fn label<'a>(words: impl Into<String>) -> Element<'a, Message> {
         .into()
 }
 
-/// A field's error line (`.ewe-field__helper--error`): `circle-x` as tall
-/// as the line and the words in `danger`, at the top of a wrapped line.
-pub fn error_line<'a>(words: impl Into<String>) -> Element<'a, Message> {
+/// A field's helper line in a tone (`.ewe-field__helper`, `--error`,
+/// `--warning`): the glyph as tall as the line, the words, at the top of a
+/// wrapped line.
+pub fn helper_line<'a>(
+    glyph: &'a str,
+    words: impl Into<String>,
+    tone: Tone,
+) -> Element<'a, Message> {
     let s = ewe::theme::tokens().size;
     row![
-        icon("circle-x")
-            .px(s.line_xs)
-            .class(TextClass::Tone(Tone::Danger)),
-        xs(words)
-            .class(TextClass::Tone(Tone::Danger))
-            .width(Length::Fill)
+        icon(glyph).px(s.line_xs).class(TextClass::Tone(tone)),
+        xs(words).class(TextClass::Tone(tone)).width(Length::Fill)
     ]
     .spacing(s.space_xs)
     .align_y(Alignment::Start)
     .into()
+}
+
+/// A field's error line (`.ewe-field__helper--error`): `circle-x` and the
+/// words in `danger`.
+pub fn error_line<'a>(words: impl Into<String>) -> Element<'a, Message> {
+    helper_line("circle-x", words, Tone::Danger)
 }
 
 // ── the stage (Setup) ───────────────────────────────────────────────────

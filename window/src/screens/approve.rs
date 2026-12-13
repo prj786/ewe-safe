@@ -251,23 +251,6 @@ pub fn demo(_d: &Demo, _verb: &str, _args: &Value) -> Option<Value> {
 
 pub fn demo_scene(_d: &mut Demo, _scene: &str) {}
 
-/// A warning line (`.ewe-field__helper--error`): the glyph and the words in
-/// `danger`, `caption`.
-fn warning<'a>(words: &'static str) -> Element<'a, Message> {
-    let s = ewe::theme::tokens().size;
-    row![
-        icon("triangle-alert")
-            .px(s.line_xs)
-            .class(TextClass::Tone(Tone::Danger)),
-        kit::xs(words)
-            .class(TextClass::Tone(Tone::Danger))
-            .width(Length::Fill)
-    ]
-    .spacing(s.space_xs)
-    .align_y(Alignment::Start)
-    .into()
-}
-
 /// The `--approve` window (`.safe-compact`): the tile, the question, the
 /// paths, the warnings, the countdown, then Deny (focused) and Allow.
 pub fn view<'a>(st: &'a State, _cx: &'a Cx, a: &'a Approve) -> Element<'a, Message> {
@@ -329,13 +312,17 @@ pub fn view<'a>(st: &'a State, _cx: &'a Cx, a: &'a Approve) -> Element<'a, Messa
         );
     }
     if a.forwarded {
-        head = head.push(warning(
+        head = head.push(kit::helper_line(
+            "triangle-alert",
             "Through a forwarded connection: the key is used from another computer.",
+            Tone::Danger,
         ));
     }
     if !a.system {
-        head = head.push(warning(
+        head = head.push(kit::helper_line(
+            "triangle-alert",
             "Not a system app. Allow it only if you started it yourself.",
+            Tone::Danger,
         ));
     }
     head = head.push(kit::xs(countdown(st.left)).class(TextClass::Muted));

@@ -167,8 +167,11 @@ fn opening_an_item_reads_its_notes_and_its_code_and_nothing_else() {
         Message::Screen(ScreenMsg::Items(items::Msg::Select(GITHUB.into()))),
     );
     run.settle(&mut a, STEP);
+    // the two run side by side: in either order
+    let mut calls = tap.calls();
+    calls.sort_by(|x, y| y.0.cmp(&x.0));
     assert_eq!(
-        tap.calls(),
+        calls,
         vec![
             ("show".into(), json!({"id": GITHUB})),
             ("reveal".into(), json!({"id": GITHUB, "field": "otp"})),

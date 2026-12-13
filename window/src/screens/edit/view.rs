@@ -218,18 +218,6 @@ fn plain<'a>(
         .on_submit(m(Msg::Save))
 }
 
-/// A line under a field in a tone, with its glyph (`.ewe-field__helper`).
-fn helper<'a>(glyph: &'static str, words: String, tone: Tone) -> Element<'a, Message> {
-    let s = ewe::theme::tokens().size;
-    row![
-        icon(glyph).px(s.line_xs).class(TextClass::Tone(tone)),
-        xs(words).class(TextClass::Tone(tone)).width(Length::Fill)
-    ]
-    .spacing(s.space_xs)
-    .align_y(Alignment::Start)
-    .into()
-}
-
 fn card_fields<'a>(st: &'a State, cols: &mut Vec<Element<'a, Message>>) {
     let s = ewe::theme::tokens().size;
     let (brand_now, warning, _) = card_facts(st);
@@ -252,7 +240,7 @@ fn card_fields<'a>(st: &'a State, cols: &mut Vec<Element<'a, Message>>) {
     .icon("credit-card");
     let mut c = column![head, number].spacing(s.space_xs);
     if !warning.is_empty() {
-        c = c.push(helper(
+        c = c.push(kit::helper_line(
             "triangle-alert",
             format!("{warning} ewe Safe saves it anyway."),
             Tone::Warning,
@@ -539,7 +527,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             .into(),
     );
     if !st.error.is_empty() {
-        cols.push(helper("circle-x", st.error.clone(), Tone::Danger));
+        cols.push(kit::helper_line("circle-x", st.error.clone(), Tone::Danger));
     }
     if is_card || is_address {
         cols.push(
