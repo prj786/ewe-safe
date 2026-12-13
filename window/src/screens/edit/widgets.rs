@@ -611,23 +611,27 @@ impl<'a> From<EscWithin<'a>> for Element<'a, Message> {
 
 // ── Overhang ────────────────────────────────────────────────────────────
 
-/// `content` laid out `margin` smaller on every side than it is drawn (a
-/// CSS negative margin: `.ewe-popover__head .ewe-iconbtn { margin: -space-xs }`).
+/// `content` laid out `x` smaller at either side and `y` at the top and
+/// the bottom than it is drawn (a CSS negative margin:
+/// `.ewe-popover__head .ewe-iconbtn { margin: -space-xs }`; a 20 px slider
+/// in a 16 px line).
 pub struct Overhang<'a> {
     content: Element<'a, Message>,
-    margin: f32,
+    x: f32,
+    y: f32,
 }
 
-pub fn overhang<'a>(content: impl Into<Element<'a, Message>>, margin: f32) -> Overhang<'a> {
+pub fn overhang<'a>(content: impl Into<Element<'a, Message>>, x: f32, y: f32) -> Overhang<'a> {
     Overhang {
         content: content.into(),
-        margin,
+        x,
+        y,
     }
 }
 
 impl Widget<Message, Theme, Renderer> for Overhang<'_> {
     fn size(&self) -> Size<Length> {
-        Size::new(Length::Shrink, Length::Shrink)
+        self.content.as_widget().size()
     }
 
     fn children(&self) -> Vec<Tree> {
@@ -639,17 +643,17 @@ impl Widget<Message, Theme, Renderer> for Overhang<'_> {
     }
 
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
-        let m = self.margin;
+        let (x, y) = (self.x, self.y);
         let max = limits.max();
-        let grown = layout::Limits::new(Size::ZERO, Size::new(max.width + 2.0 * m, max.height + 2.0 * m));
+        let grown = layout::Limits::new(Size::ZERO, Size::new(max.width + 2.0 * x, max.height + 2.0 * y));
         let node = self
             .content
             .as_widget_mut()
             .layout(&mut tree.children[0], renderer, &grown)
-            .move_to(Point::new(-m, -m));
+            .move_to(Point::new(-x, -y));
         let s = node.size();
         layout::Node::with_children(
-            Size::new((s.width - 2.0 * m).max(0.0), (s.height - 2.0 * m).max(0.0)),
+            Size::new((s.width - 2.0 * x).max(0.0), (s.height - 2.0 * y).max(0.0)),
             vec![node],
         )
     }

@@ -58,6 +58,7 @@ harness, review lessons) and `komble-arch/docs/KOMBLE-LIBEWE.md`.
 | `--unlock --login` (lead, phase 1) | ignored, as 0.5.3 does (unknown arguments are ignored) | parity; nothing runs it today (Safe as the keyring waits for `pam_ewe_safe`) |
 | the prompts' reads (lead, phase 1) | only what they show: `status` for `--unlock`/`--confirm`, nothing for `--approve`; no `list`, no `[safe]`; the event stream for `--unlock` only | the field's focus is on the path of every fill and `git push` |
 | the main window's app id | `ewe-safe-app-next` until the switch, then `ewe-safe` (0.5.3's GTK prgname, `StartupWMClass=ewe-safe`; no rule depends on it) | the inventory |
+| Edit and the secrets it loads (lead, phase 2) | **masked**: a login's password and a card's number, code and PIN are loaded with one `reveal` each into secure fields shown as dots, the eye shows them; hidden again on Save, Cancel, a lock, another item; held as `Secret`s | inventory item 4 (Edit reveals before anyone asks); the rest of Edit is 0.5.3 |
 
 ## Phases
 
@@ -682,6 +683,45 @@ it text anti-aliasing; the surfaces, positions and sizes line up to the pixel at
   the list stays 304 px, as the reference shots show (the inventory's "list column narrower" is
   the CSS, not what was drawn).
 
+Phase 2, **the items slice** (the editor of every kind, the generator, `--confirm`): its 34
+scenes (`edit-*` 20 + 6 narrow, `generator*` 5, `prompt-confirm*` 7; 68 shots) beside 0.5.3
+— `side.py`: 2.5–7.7 % of pixels differ (5.5 % on average), nearly all of it text
+anti-aliasing and the toolkit's own widgets below; the fields, chips, the generator, the foot and
+the prompt line up to the pixel (relative to the item column, see the last point). The shots:
+`scripts/shots.sh` with `SHOT_WAIT=3.5` (a debug build).
+
+**Intended (decided)**
+- **Edit loads its secrets masked** (Decisions): a login's password and a card's number, security
+  code and PIN come with one `reveal` each into secure fields (dots), the eye shows one; they are
+  hidden again on Save, Cancel, a lock and another item, and live as `Secret`s (zeroed as they go,
+  never printed). The reference shots show the same dots (0.5.3's `showPw = isNew`): what changed
+  is underneath — 0.5.3 held the revealed values as plain strings in WebKit's page, and its fields'
+  `value`, until the component went. Expected diff in `edit-login`, `edit-card`: none.
+- **After a Save that failed**, a secret that was sent is gone from its field (it moved into the
+  request) and counts as unchanged at the next Save; one that wasn't sent stays. 0.5.3 emptied the
+  password, code and PIN after every Save and then sent the empty code and PIN with the next one,
+  which would have wiped them from the card.
+- **`--confirm` fails closed** (phase 1's decision): 0 only for the daemon's yes to the password
+  typed last (an answer for an earlier submit counts for nothing); a wrong password left there,
+  the daemon's error, Esc and a compositor close → 1. Its field takes the focus once `status`
+  answered.
+- **The generator's password can't be selected** (iced text; 0.5.3's preview was
+  `user-select: text`). 0.5.3's generator had no copy button (the glyph beside the preview is the
+  dice), so it leaves the window only in the item's `add`/`edit`, after "Use this password".
+
+**Accepted (the toolkit)**
+- Brand and Country are libewe's select (a sunken box, a chevron, libewe's menu); 0.5.3's were
+  WebKit's native `<select>` (a raised grey box with a triangle).
+- Pick a window…'s list is libewe's menu at `MenuAt::Widget` (28 px rows, an overlay over Save and
+  Cancel); 0.5.3's 26 px rows went under the foot.
+- A website or tag typed and left without Enter is added at Save, as in 0.5.3, but not when the
+  field loses the focus (iced's text input has no blur).
+- Generate isn't drawn pressed while the generator is open (libewe's button has no held state).
+- Esc in the generator closes it while the focus, or the last press, is inside it (libewe's
+  controls don't take the focus on a click; a browser's buttons do).
+- The item column's content is 1 px lower than 0.5.3's — the item column (items.rs), so the item
+  view too; relative to it the editor lines up.
+
 ## Gotchas
 
 - *(phase 0, the shots)* The page has no `?still` switch (Settings' dev-mock had one): the shooter
@@ -725,6 +765,22 @@ Phase 1 (the foundation):
 - **Focus rings** show at once on programmatic focus (the unlock field, a dialog's first button);
   WebKit's headless window showed none. Same as the Settings port.
 
+Phase 2, the items slice:
+- **`gen` is a reserved word** in edition 2024 (the generator's state is `pwgen`).
+- **iced's `text_editor` `min_height` is the text's**: the padding comes on top, so libewe's
+  textarea counts it twice (four rows are 106 px, not 90). The notes box is a plain `text_editor`
+  with the box's 13/9 px padding and four 18 px lines: 98 px, as 0.5.3's.
+- **iced draws a layer's quads before its text**: a widget drawn over other content (the sticky
+  foot) needs a layer of its own (`with_layer`), or the form's text shows through its fill.
+- **iced's `focus(id)` unfocuses every other control**, even when no control has the id:
+  `unlock::follow` focuses its field in every prompt (it sees only `Showing::Prompt`), which
+  clears another prompt's focus. `--confirm` focuses its field with a "focus if it is there"
+  operation, a turn later.
+- **A scene's steps are timed** (`after`): 150 ms apart (the demo answers at once); with a debug
+  build, give the shot `SHOT_WAIT=3.5` (2 s caught some scenes before their steps).
+- The demo's switches lock every scene but `main*`, `item*`, `toast*`, `prompt-confirm*`; the
+  editor's scenes open the safe in `edit::demo_scene`.
+
 ## libewe asks (phase 1)
 
 Built app-side for now (libewe stays at `0fa4886`):
@@ -749,6 +805,15 @@ Built app-side for now (libewe stays at `0fa4886`):
    documented way for a prompt app to end with an exit code (and a line on stdout) would replace
    the statics `main` reads (`app::EXIT_CODE`, `ALLOWED`).
 
+Phase 2, the items slice (built app-side, in `screens/edit/widgets.rs`):
+
+9. **Textarea**: `min_rows` counts the padding twice (iced's `min_height` is the text's).
+10. **A chips field** (`.ewe-input--chips`): removable chips and a bare text input that takes the
+    rest of the line, wrapping (`Flow`); a text input's blur (0.5.3 added a chip on blur).
+11. **A sticky foot** for a form in a scroll area (`Sticky`), and a negative margin (`Overhang`,
+    the popover head's close button).
+12. **Button**: a held pressed state (Generate while its panel is open).
+
 ## Status
 
 - 2026-12-13: plan written; worktree `.wt/safe-libewe` (`feat/safe-libewe` from `v0.5.3-beta`
@@ -769,3 +834,12 @@ Built app-side for now (libewe stays at `0fa4886`):
   Esc → 1, `--approve` Esc → 1 with nothing printed); the root workspace's 318 tests pass
   unchanged. Every phase-1 scene (86 × 2 themes) beside 0.5.3: 3.3 % of pixels differ on average
   (text anti-aliasing). Measured (above). Phase 2 starts from the head of `feat/safe-libewe`.
+- 2026-12-13: phase 2, **the items slice** on `safe/items` (off `feat/safe-libewe` @ `696d253`):
+  `screens/edit/` (the editor of every kind, the generator, `widgets.rs`: Sticky, Flow,
+  EscWithin, Overhang) and `screens/confirm.rs` (`--confirm`, fail closed); 34 scenes × 2 themes
+  beside 0.5.3 (Known differences); `tests/items.rs`: 21 flows on the recording stand-in and one
+  against a real sandboxed `ewe-safed` (add a login, edit its password, read it back; confirm);
+  5 unit tests in the slice. fmt / clippy `-D warnings` / `cargo ewe lint` clean. Shared files
+  untouched; asks for the merge: `unlock::follow` focuses its field in every prompt (pass the
+  mode), Ctrl+N ignores the list's kind (items.rs), the item column's 1 px, the editor's scenes
+  in `demo::switches`' open-safe list.

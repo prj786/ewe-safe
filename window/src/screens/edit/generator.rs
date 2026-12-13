@@ -161,10 +161,16 @@ fn slide<'a>(
     let s = ewe::theme::tokens().size;
     row![
         container(sm(label).class(TextClass::Secondary)).width(2.0 * s.control_md),
-        slider(range.0 as f32..=range.1 as f32, value as f32)
-            .step(1.0)
-            .on_change(on)
-            .width(Length::Fill),
+        // the slider's 20 px band (its thumb and halo) in the 16 px line
+        // the label sets (`.safe-gen__line`)
+        super::widgets::overhang(
+            slider(range.0 as f32..=range.1 as f32, value as f32)
+                .step(1.0)
+                .on_change(on)
+                .width(Length::Fill),
+            0.0,
+            (s.space_md + s.space_xs - s.line_s) / 2.0,
+        ),
         container(
             ewe::typography::apply(ewe::iced::widget::text(value.to_string()), Type::MonoNumeric)
                 .class(TextClass::Primary)
@@ -205,6 +211,7 @@ pub fn view<'a>(g: &'a Gen) -> Element<'a, Message> {
             icon_button("x", "Close the generator")
                 .size(ControlSize::Sm)
                 .on_press(gm(Msg::Close)),
+            s.space_xs,
             s.space_xs
         ),
     ]
