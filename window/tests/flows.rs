@@ -684,6 +684,15 @@ fn approve_exits_0_only_through_allow_which_prints_allow() {
         (1, None)
     );
     let mut a = started_with(&tap, &mut run, Launch::parse(&["--approve".into()]));
+    // Allow takes a press once the question has shown a moment (approve::ARM)
+    run.send(&mut a, Message::Allow);
+    assert_eq!(a.answer, None);
+    run.send(
+        &mut a,
+        Message::Screen(safe_window::screens::ScreenMsg::Approve(
+            safe_window::screens::approve::Msg::Arm,
+        )),
+    );
     run.send(&mut a, Message::Allow);
     assert_eq!(a.answer, Some(0));
     assert_eq!(prompt_outcome(&a.mode, 0, a.allowed), (0, Some("allow")));
