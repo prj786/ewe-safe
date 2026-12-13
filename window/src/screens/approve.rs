@@ -48,6 +48,12 @@ pub struct State {
     /// The question is on screen (set by its view: only the `--approve`
     /// process draws it), so the countdown runs only there.
     pub shown: Cell<bool>,
+    /// Deny was given the focus once the question showed.
+    pub focused: bool,
+    /// A `status` was seen: the moment another prompt screen could take the
+    /// focus (`unlock::follow` focuses its field in any compact prompt once
+    /// a status is in), so Deny takes it back.
+    pub saw_status: bool,
 }
 
 impl Default for State {
@@ -55,6 +61,8 @@ impl Default for State {
         State {
             left: WAIT,
             shown: Cell::new(false),
+            focused: false,
+            saw_status: false,
         }
     }
 }
@@ -65,6 +73,9 @@ pub enum Msg {
     Tick,
     /// Deny (the button, or Enter on it: it has the focus).
     Deny,
+    /// Give Deny the focus (after anything else that asked for it in the
+    /// same round).
+    FocusDeny,
 }
 
 fn m(msg: Msg) -> Message {
@@ -119,6 +130,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             Task::none()
         }
         Msg::Deny => Task::done(Message::Quit(1)),
+        Msg::FocusDeny => ewe::focus::to(deny_id()),
     }
 }
 
@@ -131,8 +143,24 @@ pub fn escape(st: &mut State, _cx: &mut Cx) -> Task<Message> {
 /// Nothing secret here (the names come from the daemon's environment).
 pub fn forget(_st: &mut State) {}
 
-pub fn follow(_st: &mut State, _cx: &mut Cx, _on: Showing) -> Task<Message> {
-    Task::none()
+/// Deny keeps the focus: it starts focused (`autofocus`), and whenever
+/// another screen could have taken it in this prompt — the question's first
+/// round, the first `status` in (the unlock screen focuses its field in any
+/// compact prompt once one is there) — Deny is focused again a moment later,
+/// after whatever asked in that round. Never otherwise: Tab to Allow stays.
+pub fn follow(st: &mut State, cx: &mut Cx, on: Showing) -> Task<Message> {
+    if on != Showing::Prompt || !st.shown.get() {
+        return Task::none();
+    }
+    let first = !st.focused;
+    let status = cx.status.is_some() && !st.saw_status;
+    st.focused = true;
+    st.saw_status |= cx.status.is_some();
+    if first || status {
+        crate::app::after(Duration::from_millis(1), m(Msg::FocusDeny)) // ewe-lint: allow(raw-duration)
+    } else {
+        Task::none()
+    }
 }
 
 /// The countdown, a tick a second while the question shows (held in a

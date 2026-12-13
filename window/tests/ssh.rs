@@ -200,6 +200,67 @@ fn enter_on_the_approve_prompt_denies_and_only_tab_then_enter_allows() {
     assert!(got.iter().any(|m| matches!(m, Message::Allow)), "{got:?}");
 }
 
+fn focus_deny(m: &Message) -> bool {
+    matches!(
+        m,
+        Message::Screen(ScreenMsg::Approve(approve::Msg::FocusDeny))
+    )
+}
+
+#[test]
+fn in_approve_deny_keeps_the_focus_and_enter_after_startup_exits_1() {
+    let tap = Tap::unlocked();
+    let mut run = Runner::new();
+    let mut a = approving(&tap, &mut run);
+    // the first frame drew the question: Deny is focused (again, after
+    // anything else that asked in that round)
+    a.screens.approve.shown.set(true);
+    run.send(&mut a, Message::Painted);
+    run.settle(&mut a, STEP);
+    assert!(run.log.iter().any(focus_deny), "{:?}", run.log);
+    // a status in a compact prompt makes the unlock screen focus its field
+    // (unlock::follow): Deny takes the focus back afterwards
+    let before = run.log.len();
+    let epoch = a.cx.epoch;
+    run.send(
+        &mut a,
+        Message::Status(
+            epoch,
+            Reply(json!({"ok": true, "set_up": true, "locked": false})),
+        ),
+    );
+    run.settle(&mut a, STEP);
+    assert!(
+        a.screens.unlock.mounted,
+        "the unlock screen asked for the focus"
+    );
+    let after: Vec<&Message> = run.log[before..].iter().collect();
+    assert!(after.iter().any(|m| focus_deny(m)), "{after:?}");
+    // and never again (a Tab to Allow stays where it is)
+    let before = run.log.len();
+    run.send(&mut a, Message::Nothing);
+    run.send(
+        &mut a,
+        Message::Screen(ScreenMsg::Approve(approve::Msg::Tick)),
+    );
+    run.settle(&mut a, STEP);
+    assert!(!run.log[before..].iter().any(focus_deny));
+    assert_eq!(a.answer, None);
+    // after startup the focused control is Deny: Enter → Deny → exit 1
+    let p = safe_window::Prompt(a);
+    let core = ewe::test::core_sized::<safe_window::Prompt>(ewe::iced::Size::new(560.0, 200.0));
+    let mut ui = ewe::test::dark().app(&p, &core);
+    ui.press(ewe::test::Named::Enter);
+    let got = ui.messages();
+    assert!(!got.iter().any(|m| matches!(m, Message::Allow)), "{got:?}");
+    let mut a = p.0;
+    for m in got {
+        run.send(&mut a, m);
+    }
+    run.settle(&mut a, STEP);
+    assert_eq!(outcome(&a), (1, None));
+}
+
 #[test]
 fn the_approve_prompt_names_what_asks_and_warns() {
     let tap = Tap::unlocked();
