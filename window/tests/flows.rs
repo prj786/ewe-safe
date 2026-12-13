@@ -783,3 +783,22 @@ fn a_long_list_is_virtual_and_picks_and_copies_as_the_short_one() {
     run.settle(&mut a, STEP);
     assert_eq!(tap.of("copy").len(), 1, "{:?} {:?}", tap.names(), a.cx.said);
 }
+
+#[test]
+fn a_status_that_says_locked_keeps_what_is_being_typed_in_the_lock_screen() {
+    let tap = Tap::locked();
+    let mut run = Runner::new();
+    let mut a = started(&tap, &mut run);
+    run.send(&mut a, typed("half"));
+    // the daemon came back: status again, still locked
+    run.send(&mut a, Message::Event(Event::Daemon(DaemonState::up())));
+    run.settle(&mut a, STEP);
+    assert_eq!(a.screens.unlock.password.expose(), "half");
+    // a lock event too (nothing open to forget)
+    run.send(
+        &mut a,
+        Message::Event(Event::Safe(SafeEvent::Locked("idle".into()))),
+    );
+    run.settle(&mut a, STEP);
+    assert_eq!(a.screens.unlock.password.expose(), "half");
+}

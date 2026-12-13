@@ -219,7 +219,11 @@ impl Safe {
     fn forget(&mut self) {
         self.cx.items.clear();
         self.cx.deleted.clear();
+        // the lock screen's own field is not the open safe's: a status that
+        // says "locked" while someone types (a daemon back) keeps it
+        let typing = std::mem::take(&mut self.screens.unlock.password);
         self.screens.forget();
+        self.screens.unlock.password = typing;
     }
 
     fn on_event(&mut self, e: Event) -> Task<Message> {
@@ -452,6 +456,12 @@ impl Safe {
         }
         if !self.compact() {
             subs.push(crate::screens::typing());
+            // the rail's "Up to date · 2 min ago" moves on (Sidenav.svelte's 30 s)
+            if !self.cx.still && !self.cx.locked() {
+                subs.push(
+                    ewe::iced::time::every(Duration::from_secs(30)).map(|_| Message::Nothing),
+                );
+            }
         }
         Subscription::batch(subs)
     }

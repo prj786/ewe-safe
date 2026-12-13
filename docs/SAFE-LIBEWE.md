@@ -224,8 +224,9 @@ plus its views, which the shared code already calls: `edit::view(st, cx)` (the i
   ignored). A prompt asks only for what it shows (`Safe::start`): `--unlock`/`--confirm` read
   `status`, `--approve` nothing; never the items, never `[safe]`; events only for `--unlock`.
 - **Looks**: tokens only (`cargo ewe lint`); the shared looks are `parts::kit` (stage, centred,
-  tile, empty, letter tiles, txt/md/sm/xs/ty); a slice's own parts go in `parts/<slice>/…` (add the
-  `pub mod` line to `parts/mod.rs` at the merge).
+  tile, empty, letter tiles, txt/md/sm/xs/ty); a slice's own parts go in a directory module of
+  its screen (`screens/edit.rs` → `screens/edit/mod.rs` + `screens/edit/generator.rs`, …), so no
+  shared file changes.
 - **Scenes**: implement every scene of yours in `scripts/scenes.md` (exact names) in `scene()` +
   `demo_scene()` + `demo()` (the data and steps are mock-shots.sh's `scene`/`pre`/`over`/`wrap`
   lines). Shared switches (`unlocked`, `login`, `empty`, …) are `demo::switches`; a prompt's
@@ -242,15 +243,15 @@ plus its views, which the shared code already calls: `edit::view(st, cx)` (the i
 ## Phase 2: the split
 
 Base: `feat/safe-libewe` (Status has the SHA). Each slice branches off it (`safe/<slice>` in
-`.wt/safe-<slice>`), touches only the files listed (+ a new `tests/<slice>.rs`, + `parts/<slice>/`),
+`.wt/safe-<slice>`), touches only the files listed (+ a new `tests/<slice>.rs`; a screen may become a directory module),
 and commits locally. Shared files (app.rs, cx.rs, screens/mod.rs, back/*, demo.rs's shared parts,
 parts/kit.rs, rail.rs, detail.rs, tests/common) change only at the merge; anything a slice needs
 from them goes into its own file meanwhile and is listed in its notes.
 
 | slice | screens (files) | verbs (`cx.api.*`) | secrets to watch | scenes (scenes.md) |
 |---|---|---|---|---|
-| **items** | `screens/edit.rs` (ItemEdit.svelte + Generator.svelte + cards.js' forms; `parts/items/`), `screens/confirm.rs` (Confirm.svelte, `--confirm`) | add, edit (title, username, url/app/tag + remove_*, clear_url, folder, card {…}, address {…}), generate, show (to load an edit), reveal (password/card fields to load an edit), confirm, window_classes (Pick a window…) | the typed password (`password_value`), notes, a card's number / security code / PIN (`ItemArgs::card`), the generated password (`Generated.value`), the confirm password (`password` or `login_password`); an edit loaded with the old password holds it as a Secret until Save/Cancel/lock | `edit-*`, `generator*`, `prompt-confirm*` |
-| **ssh** | `screens/ssh.rs` (Ssh.svelte + SshConnect, SshKeyNew, SshTakeover, SshHostEdit; `parts/ssh/`), `screens/approve.rs` (Approve.svelte, `--approve`: Allow = `Message::Allow`, Deny focused first, the 60 s countdown held when `cx.still`) | ssh_status, ssh_hosts, ssh_services, ssh_enable/disable, ssh_new, ssh_add, ssh_adopt, ssh_takeover, ssh_connect, ssh_test, ssh_host_set/remove, ssh_sign, copy (public_key, clear_after 0), remote_status, remote_terminal, ssh_terminal, open_page; the file picker for a key file (libewe's portal dialog) | a key file's passphrase (`ssh_add`), the takeover's passphrases (path → Secret); the private key text is read by `api.ssh_add` itself (≤ 1 MB, into a Secret) | `ssh*`, `connect-*`, `main-ssh-keys-empty`, `item-ssh-key*` (Connect… from the detail opens `cx.ui.connect`), `prompt-approve*` |
+| **items** | `screens/edit.rs` (ItemEdit.svelte + Generator.svelte + cards.js' forms; may become `screens/edit/`), `screens/confirm.rs` (Confirm.svelte, `--confirm`) | add, edit (title, username, url/app/tag + remove_*, clear_url, folder, card {…}, address {…}), generate, show (to load an edit), reveal (password/card fields to load an edit), confirm, window_classes (Pick a window…) | the typed password (`password_value`), notes, a card's number / security code / PIN (`ItemArgs::card`), the generated password (`Generated.value`), the confirm password (`password` or `login_password`); an edit loaded with the old password holds it as a Secret until Save/Cancel/lock | `edit-*`, `generator*`, `prompt-confirm*` |
+| **ssh** | `screens/ssh.rs` (Ssh.svelte + SshConnect, SshKeyNew, SshTakeover, SshHostEdit; may become `screens/ssh/`), `screens/approve.rs` (Approve.svelte, `--approve`: Allow = `Message::Allow`, Deny focused first, the 60 s countdown held when `cx.still`) | ssh_status, ssh_hosts, ssh_services, ssh_enable/disable, ssh_new, ssh_add, ssh_adopt, ssh_takeover, ssh_connect, ssh_test, ssh_host_set/remove, ssh_sign, copy (public_key, clear_after 0), remote_status, remote_terminal, ssh_terminal, open_page; the file picker for a key file (libewe's portal dialog) | a key file's passphrase (`ssh_add`), the takeover's passphrases (path → Secret); the private key text is read by `api.ssh_add` itself (≤ 1 MB, into a Secret) | `ssh*`, `connect-*`, `main-ssh-keys-empty`, `item-ssh-key*` (Connect… from the detail opens `cx.ui.connect`), `prompt-approve*` |
 | **setup** | `screens/setup.rs` (Setup.svelte + the Emergency Kit), `screens/import.rs` (Import.svelte), `screens/settings.rs` (Settings.svelte) | init, open (PlaceArgs), cloud_status, open_ewe_sync, settings_get/set (ewe-conf the only writer), passwd, login_status/enable/disable, check_login_password, place, sync, import (dry run + real), convert, keyring_status/repair/list, passwords_provider, use_safe_for_passwords; the portal file picker (1pux, csv, kdbx); printing the Kit (libewe has no print: a libewe ask, or a PDF) | the new master password (twice), the master password to open a safe, the current + new password (passwd), the login password (login unlock: `check_login_password` then `login_enable`) | `setup*`, `import*`, `settings*` |
 
 What to watch, per slice:
@@ -630,6 +631,37 @@ rule. A scene's switches are `demo::switches` (mock-shots.sh's query), its windo
 
 ## Known differences from 0.5.3
 
+Phase 1 (the main window's items, the detail, the lock, `--unlock`), from every phase-1 scene of
+`scenes.md` shot in both themes beside 0.5.3 (`side.py`: 0.1–8 % of pixels differ, nearly all of
+it text anti-aliasing; the surfaces, positions and sizes line up to the pixel at 1040, 900, 760,
+640 and 480):
+
+**Intended (decided)**
+- **The prompts fail closed** (0.5.3: a compositor close exited 0, so `--approve` failed open);
+  `--approve`'s Allow also prints `allow` (Decisions). **The prompts read only `status`**
+  (`--approve` nothing): no `list` twice, no `ewe-conf get safe`, no event thread but `--unlock`'s.
+- **A value on screen can't be selected** (iced text): a revealed password or number leaves the
+  window only through the daemon's `copy` (0.5.3 let it be selected and copied past the daemon,
+  into the clipboard history).
+- From 200 items the list is virtual (only the rows in view are built); `--version` prints
+  libewe's JSON line (0.5.3 had none).
+
+**Accepted (the toolkit)**
+- Text is rasterised by tiny-skia/cosmic-text (glyphs ~1 px off, other anti-aliasing); Geist Mono
+  tracking (the hidden dots, the one-time code) is libewe's `typeset`.
+- Focus rings show at once on programmatic focus (the unlock field, a dialog's first button);
+  scrollbars are iced's, shown while a list overflows.
+- Toasts: libewe's (a timer line on every toast, 0.5.3 only on copies; it runs in shots; no
+  divider before × without an action).
+- The rail's and the list's letter tiles: no `surface-pressed` step on a hovered row.
+- Keys: Space on a list row copies the password as Enter does (libewe's focusable activates on
+  both; 0.5.3: Space selects); Ctrl+C inside the search field is the field's (0.5.3 copied the
+  password when nothing was selected); type-to-search appends the key and focuses the search.
+- "Details" under "ewe Safe isn’t running" is a quiet link that opens the text (no ▸ marker).
+- app.css' 900 px rule for a narrower list never won in 0.5.3 (`.safe-listcol` comes after it):
+  the list stays 304 px, as the reference shots show (the inventory's "list column narrower" is
+  the CSS, not what was drawn).
+
 ## Gotchas
 
 - *(phase 0, the shots)* The page has no `?still` switch (Settings' dev-mock had one): the shooter
@@ -673,10 +705,43 @@ Phase 1 (the foundation):
 - **Focus rings** show at once on programmatic focus (the unlock field, a dialog's first button);
   WebKit's headless window showed none. Same as the Settings port.
 
+## libewe asks (phase 1)
+
+Built app-side for now (libewe stays at `0fa4886`):
+
+1. **A secure text field that wipes what it keeps**: iced's `text_input` holds the typed text as
+   graphemes and the app hands it a `String` per frame; neither is wiped. A field that keeps the
+   value itself (zeroized) and hands the app a `Zeroizing<String>`, or a value borrowed from the
+   app's secret, would close the last copies of a typed password.
+2. **Text that borrows**: `ellipsis`/`typeset` take owned strings, so a shown secret is copied
+   into an unwiped `String` each frame; a `Cow<'a, str>` borrowed from the `Secret` avoids it.
+3. **Print** (the Emergency Kit, the setup slice) — libewe has none.
+4. **side_nav**: an app tile as the brand (not the sheep), mono counts beside labels, headed groups
+   and an indented tree (tags, folders), state lines at the foot — Safe and Settings each built
+   their own rail (`parts/rail.rs`).
+5. **header_bar inside a pane**: the App variant paints `surface-base`; 0.5.3's pane header is
+   transparent (items.rs draws its own).
+6. **list_row**: a tile lead that keeps `surface-hover` when selected (only the glyph turns
+   `accent-text`) and steps to `surface-pressed` on hover; a focusable whose Enter and Space can
+   differ.
+7. **Toasts**: the timer line only when asked; hold the timers for screenshots.
+8. **The app runtime**: one binary runs two `App` types (the window and the prompts) fine; a
+   documented way for a prompt app to end with an exit code (and a line on stdout) would replace
+   the statics `main` reads (`app::EXIT_CODE`, `ALLOWED`).
+
 ## Status
 
 - 2026-12-13: plan written; worktree `.wt/safe-libewe` (`feat/safe-libewe` from `v0.5.3-beta`
   = main `7027038`); phase 0 (ref) and phase 1 (foundation) started.
+- 2026-12-13: phase 1 (foundation) on `feat/safe-libewe`: `window/` builds (debug, release,
+  `fast`), fmt / clippy `-D warnings` / `cargo ewe lint` clean; the back end (every verb typed),
+  the secret type, the main window (rail, list incl. virtual, detail of every kind with reveal,
+  copy, the one-time code, open URL, trash/restore, remove passkey), the in-window and compact
+  unlock (fail closed), the events, toasts, single instance + hand-over, `--version`, the
+  demo's scenes under the ref's names; placeholders registered for the three slices. Tests:
+  31 unit, 32 flow, 6 secrets, 2 against a real sandboxed `ewe-safed`;
+  `scripts/prompt-check.sh` on the real process. Phase 2 can start from the merge commit after
+  this line (see "Phase 2: the split").
 - 2026-12-13: phase 0 done on `safe/ref`: the contract inventory (above; the compact prompts exit
   0 when the compositor closes them, so `--approve` fails open — fix in the port), 272 scenes ×
   2 themes = 544 reference shots of 0.5.3 (scratch, not committed), `window/scripts/`
