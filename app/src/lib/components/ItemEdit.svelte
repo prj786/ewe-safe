@@ -204,13 +204,15 @@
       r = Object.keys(it).length ? await safe.edit(was.id, it) : { ok: true };
     }
     saving = false;
-    password = "";
-    code = "";
-    pin = "";
     if (!r?.ok) {
+      // Keep what was typed: emptying the card's code and PIN here made the
+      // next Save send them empty, which erased them from the card (0.5.3).
       error = r?.message ?? "Couldn’t save.";
       return;
     }
+    password = "";
+    code = "";
+    pin = "";
     const named = title.trim() || (isCard ? cardTitle : isAddress ? "Home" : "");
     if (r.warning) toasts.show(r.warning, { icon: "triangle-alert", ms: 6000 });
     else toasts.show(isNew ? `Added “${named}”.` : "Saved.", { icon: "circle-check" });

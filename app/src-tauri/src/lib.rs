@@ -28,8 +28,11 @@
 //! - `--approve` is the SSH agent's question, the same kind of compact
 //!   process (and app_id, so it floats the same): "Allow ssh (from git) to
 //!   use GitHub key?". The daemon names the app and the key in
-//!   `EWE_SAFE_APPROVE_APP` and `EWE_SAFE_APPROVE_KEY`; the exit code is the
-//!   answer (0 allow, 1 deny).
+//!   `EWE_SAFE_APPROVE_APP` and `EWE_SAFE_APPROVE_KEY`. Allow = the line
+//!   `allow` on stdout and exit 0; anything else is Deny — a window closed
+//!   by the compositor exits 1 (0.5.4: it exited 0 before, read as Allow).
+//! - Every compact prompt exits 1 when its window is closed without an
+//!   answer (`ExitRequested` with no code).
 
 mod crash;
 mod keyring;
@@ -617,8 +620,17 @@ fn print_page(window: tauri::WebviewWindow) -> Value {
 }
 
 /// The unlock-only window is done (the safe is open, or the user gave up).
+/// `--approve`'s Allow is the line `allow` on stdout AND exit 0 — the daemon
+/// takes nothing less (agent.rs `window_allowed`), so a prompt that ends any
+/// other way is Deny.
 #[tauri::command]
-fn quit_app(app: AppHandle, code: i32) {
+fn quit_app(app: AppHandle, code: i32, launch: tauri::State<'_, Launch>) {
+    if code == 0 && launch.approve.is_some() {
+        use std::io::Write;
+        let mut out = std::io::stdout().lock();
+        let _ = writeln!(out, "allow");
+        let _ = out.flush();
+    }
     app.exit(code);
 }
 
@@ -715,6 +727,7 @@ pub fn run() {
         }));
     }
     let unlock_only = launch.unlock;
+    let compact = launch.compact();
     let approve = launch.approve.is_some();
     let confirm_only = launch.confirm.is_some();
     builder
@@ -834,8 +847,18 @@ pub fn run() {
             keyring::keyring_repair,
             keyring::keyring_list,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running the ewe Safe window");
+        .build(tauri::generate_context!())
+        .expect("error while building the ewe Safe window")
+        .run(move |_app, event| {
+            // A compact prompt answers with its exit code (0 = unlocked,
+            // confirmed, allowed). A window closed by the compositor (Super+Q)
+            // or by anything but the page's own answer asks to exit with no
+            // code, and Tauri would end the process with 0 — Allow, for
+            // `--approve` (0.5.3 and earlier). That is no answer: exit 1.
+            if compact && let tauri::RunEvent::ExitRequested { code: None, .. } = event {
+                std::process::exit(1);
+            }
+        });
 }
 
 #[cfg(test)]
