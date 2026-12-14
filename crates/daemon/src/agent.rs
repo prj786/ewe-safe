@@ -1236,13 +1236,13 @@ fn ask(paths: &Paths, peer: &Peer, key: &str, dest: &Dest, once: bool) -> bool {
     if let Some(notify) = on_path("notify-send") {
         let expire = format!("--expire-time={}", wait.as_millis());
         let summary = question(app, key, dest);
+        let detail = body_text(&peer.detail);
         let body = if once {
             format!(
-                "{}. Click to allow every SSH key until this computer turns off. Close it to deny.",
-                peer.detail
+                "{detail}. Click to allow every SSH key until this computer turns off. Close it to deny."
             )
         } else {
-            format!("{}. Click to allow. Close it to deny.", peer.detail)
+            format!("{detail}. Click to allow. Close it to deny.")
         };
         let mut c = prompt(
             notify.as_os_str(),
@@ -1296,14 +1296,79 @@ fn question(app: &str, key: &str, dest: &Dest) -> String {
     let to = dest
         .host
         .as_deref()
-        .map(|h| format!(" for {h}"))
+        .map(|h| format!(" for {}", plain(h, NAME_MAX)))
         .unwrap_or_default();
     let fwd = if dest.forwarded {
         " through a forwarded connection"
     } else {
         ""
     };
-    format!("Allow {app} to use {key}{to}{fwd}?")
+    format!(
+        "Allow {} to use {}{to}{fwd}?",
+        plain(app, NAME_MAX),
+        plain(key, NAME_MAX)
+    )
+}
+
+/// At most this many characters of a name in the notification's question.
+const NAME_MAX: usize = 64;
+/// At most this many characters of the paths in its body.
+const PATH_MAX: usize = 160;
+
+/// A name from outside (the key's title from the safe file, the app's label
+/// from process names, the host) as one plain line for the notification,
+/// as the window's `--approve` shows it (`window/src/launch.rs` `clean`):
+/// control characters and breaks become a space, runs of white space one;
+/// the bidi embeddings, overrides, isolates and marks and U+061C a visible
+/// U+FFFD; zero-width and other invisible format characters go; at most
+/// `max` characters, "…" when cut.
+fn plain(s: &str, max: usize) -> String {
+    let mut out = String::new();
+    let mut space = false;
+    for c in s.chars() {
+        let c = match c {
+            '\u{202A}'..='\u{202E}'
+            | '\u{2066}'..='\u{2069}'
+            | '\u{200E}'
+            | '\u{200F}'
+            | '\u{061C}' => Some('\u{FFFD}'),
+            '\u{200B}'..='\u{200D}'
+            | '\u{2060}'..='\u{2064}'
+            | '\u{206A}'..='\u{206F}'
+            | '\u{FEFF}'
+            | '\u{FFF9}'..='\u{FFFB}'
+            | '\u{00AD}'
+            | '\u{180E}'
+            | '\u{E0000}'..='\u{E007F}' => None,
+            c if c.is_control() || c.is_whitespace() => Some(' '),
+            c => Some(c),
+        };
+        match c {
+            Some(' ') => space = !out.is_empty(),
+            Some(c) => {
+                if space {
+                    out.push(' ');
+                    space = false;
+                }
+                out.push(c);
+            }
+            None => {}
+        }
+    }
+    if out.chars().count() <= max {
+        return out;
+    }
+    let kept: String = out.chars().take(max.saturating_sub(1)).collect();
+    format!("{}…", kept.trim_end())
+}
+
+/// The notification's body: the paths as a plain line, with the characters
+/// a server's body markup reads (`<`, `>`, `&`) escaped.
+fn body_text(detail: &str) -> String {
+    plain(detail, PATH_MAX)
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 // ── session-bind (docs/GATE.md S27) ─────────────────────────────────────
@@ -1475,6 +1540,31 @@ fn destination(binds: &[Bind]) -> Dest {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_notifications_question_shows_names_as_one_clean_bounded_line() {
+        // the key's title is the safe file's (imported, synced: anyone's)
+        let title = format!("GitHub key\n{}", "line\r\n".repeat(1000));
+        let q = question(
+            "ssh \u{202E}tig morf\u{202C}",
+            &title,
+            &Dest {
+                host: Some("git\u{200B}hub.com\n".into()),
+                ..Dest::default()
+            },
+        );
+        assert!(!q.chars().any(|c| c.is_control()), "{q:?}");
+        assert!(!q.contains('\u{202E}') && !q.contains('\u{200B}'), "{q:?}");
+        assert!(q.starts_with("Allow ssh \u{FFFD}tig morf\u{FFFD} to use GitHub key line"));
+        assert!(q.ends_with("… for github.com?"), "{q:?}");
+        assert!(q.chars().count() < 3 * NAME_MAX, "{q:?}");
+        // the body's markup can't be steered by a path
+        assert_eq!(
+            body_text("/home/sam/<b>ssh</b> & co"),
+            "/home/sam/&lt;b&gt;ssh&lt;/b&gt; &amp; co"
+        );
+        assert_eq!(plain("ssh (from git)", NAME_MAX), "ssh (from git)");
+    }
 
     fn sh(script: &str) -> Command {
         let mut c = Command::new("sh");

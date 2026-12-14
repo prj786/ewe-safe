@@ -31,35 +31,38 @@ jobs:
       # the go/no-go gate: files other KeePass apps wrote survive our save
       - run: tests/fidelity/run.sh
 
-  # The window: its own Cargo project (app/src-tauri). Tauri links the
-  # webkit/gtk stack even to type-check — Linux build dependencies only, the
-  # app targets Arch.
-  app:
+  # The window (window/, on libewe): its own Cargo project with its own lock.
+  # libewe opens Wayland, xkbcommon and Vulkan with dlopen, so nothing comes
+  # from apt; the tests need no display (the headless-cage ones are #[ignore]d
+  # and run by hand per release: they need cage and wtype). The daemon flows
+  # build and run the root's ewe-safed in a sandbox.
+  window:
     runs-on: ubuntu-latest
+    env:
+      LIBEWE_REV: ddb04cb4fd30043422001a48ac46e2c2338c9cb1
     steps:
       - uses: actions/checkout@v4
-      - name: System dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev build-essential file
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: app/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - name: Frontend
-        working-directory: app
-        run: |
-          npm ci
-          npm run build
-          npm test
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            window -> target
+      - name: The libewe rev in window/Cargo.toml is the one linted with
+        run: grep -q "rev = \"$LIBEWE_REV\"" window/Cargo.toml
       - name: Rust
-        working-directory: app/src-tauri
+        working-directory: window
         run: |
           cargo fmt --check
           cargo clippy --all-targets --locked -- -D warnings
-          cargo test --locked
+          env -u SSH_AUTH_SOCK cargo test --locked
+      # house rule 8: no raw colour, size or duration — design-system tokens
+      # only; libewe's devkit at the rev the window pins
+      - name: Token lint
+        working-directory: window
+        run: |
+          cargo install --locked --git https://github.com/prj786/libewe \
+            --rev "$LIBEWE_REV" cargo-ewe
+          cargo ewe lint
