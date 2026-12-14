@@ -1169,7 +1169,11 @@ fn the_editor_adds_a_login_edits_its_password_and_reads_it_back_from_a_real_daem
     // edit it: the password loaded masked, a new one saved
     run.send(&mut a, select(&id));
     run.send(&mut a, detail(D::Edit));
-    run.run(&mut a, SOON, |a| !a.screens.edit.password.is_empty());
+    // the reveal AND `show` answered (they race): Save waits for both, so
+    // one still loading would drop the Save below
+    run.run(&mut a, SOON, |a| {
+        !a.screens.edit.password.is_empty() && a.screens.edit.loading == 0
+    });
     assert_eq!(a.screens.edit.password.expose(), PW1);
     assert!(!a.screens.edit.show_pw);
     run.send(&mut a, e(E::Password(Secret::new(PW2.into()))));
