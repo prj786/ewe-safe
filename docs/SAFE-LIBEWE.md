@@ -1195,8 +1195,9 @@ renderer glitch below), `ewe-facts.json` (ewe-safe's window toolkit); `vault-che
 - 2026-12-14: **the switch, 0.6.0-beta** (`feat/libewe-switch`; the owner: "release everything
   that's missing, I will test it on my laptop"). `origin/main` (0.5.4-beta, the approve prompt
   fails closed) merged in first: the daemon keeps 0.5.4's `window_allowed` (exit 0 **and** the
-  line `allow`) and the port's cleaned notification names. The last Tauri commit (`4bc9039`,
-  0.5.4-beta) is the tag **`tauri-final`**. `window/` is the window: package and binary
+  line `allow`) and the port's cleaned notification names. The last commit with the Tauri window
+  (`e42ed22`: 0.5.4-beta's `app/` + the libewe window beside it + `mock-shots.sh`) is the tag
+  **`tauri-final`**. `window/` is the window: package and binary
   `ewe-safe-app`, the main window's app id `ewe-safe` (bus `org.ewe.ewe_safe`, the state folder
   and a panic's journal tag `ewe-safe`), the prompts `ewe-safe-unlock`; libewe pinned at
   `ddb04cb` (one Wayland data device per app: `[patch.crates-io]` gains `clipboard_wayland` beside
