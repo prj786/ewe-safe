@@ -559,14 +559,17 @@ impl Safe {
     }
 }
 
-/// The main window: `ewe-safe-app-next` until the switch (then
-/// `ewe-safe-app`), one instance.
+/// The main window: the binary `ewe-safe-app`, the app id `ewe-safe`, one
+/// instance.
 pub struct Window(pub Safe);
 
 impl App for Window {
     type Message = Message;
-    /// The binary, the Wayland app id, the bus name (org.ewe.ewe_safe_app_next).
-    const ID: &'static str = "ewe-safe-app-next";
+    /// The Wayland app id (0.5.3's window class, the desktop entry's
+    /// `StartupWMClass`), the bus name (org.ewe.ewe_safe), the state folder
+    /// and a panic's journal tag (`journalctl -t ewe-safe -p crit`). Not the
+    /// binary's name: that is `ewe-safe-app`, the one every caller runs.
+    const ID: &'static str = "ewe-safe";
     const NAME: &'static str = "ewe Safe";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 

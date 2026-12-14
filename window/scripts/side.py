@@ -9,7 +9,8 @@ the other).
 
     python3 -I window/scripts/side.py <folder> [scene-theme …]
 
-<folder>/ref/ holds window/scripts/mock-shots.sh's shots, <folder>/new/ the
+<folder>/ref/ holds window/scripts/mock-shots.sh's shots (run from the tag
+`tauri-final`: the script and the Tauri window it shoots went at 0.6.0-beta), <folder>/new/ the
 app's `--shot=<scene>` shots under the same names (<scene>-dark.png …; the
 scene names are window/scripts/scenes.md). A new shot larger than its
 reference (a narrow scene, or a compact prompt, laid out inside a wider

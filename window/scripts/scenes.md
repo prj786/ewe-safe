@@ -1,7 +1,7 @@
 # Safe's window: the scenes (reference shots of 0.5.3)
 
-Every screen and state of Safe's window 0.5.3-beta that `window/scripts/mock-shots.sh` shoots
-from the dev mock, in both themes: `<scene>-dark.png`, `<scene>-light.png`. The libewe window's
+Every screen and state of Safe's window 0.5.3-beta that `window/scripts/mock-shots.sh` (in the tag
+`tauri-final`, with the Tauri window it shoots) shoots from the dev mock, in both themes: `<scene>-dark.png`, `<scene>-light.png`. The libewe window's
 `--shot=<scene>` uses exactly these names and sets up the same state from the same data
 (docs/SAFE-LIBEWE.md, "Shots (the recipe)": the data, the pinned clock 2026-12-13 10:30
 Asia/Tbilisi, the fixed `generate` rule and one-time code, the host shown as `home-pc`).

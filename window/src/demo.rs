@@ -1,4 +1,4 @@
-//! The demo back end: the dev mock's answers (`app/src/lib/devmock.js`,
+//! The demo back end: the dev mock's answers (`tauri-final`'s `app/src/lib/devmock.js`,
 //! "Sam", fake data only — `demo/items.json` is `app/.dev-mock/items.json`)
 //! for the `--shot=` scenes and the tests. Nothing reaches the system: no
 //! daemon, no tool, no clipboard. The master password is "mock", the login

@@ -565,6 +565,10 @@ question (a kitty, not the window).
 
 ## Shots (the recipe)
 
+Since the switch (0.6.0-beta) `app/` and `mock-shots.sh` are gone: shoot the references from a
+checkout of the tag `tauri-final` (`git worktree add ../safe-tauri-final tauri-final`, then the
+commands below in it).
+
 ```sh
 S=<scratch folder>      # ref/ new/ side/ theme-dark/ theme-light/ (XDG_CONFIG_HOMEs) perf-home/
 (cd app && npm ci)      # Vite + the page, for the dev mock (node_modules stay in the worktree)
@@ -585,8 +589,8 @@ python3 -I window/scripts/side.py $S item-login-dark prompt-unlock-light   # som
 # speed and memory, back to back (headless cage, throwaway home, a stand-in daemon, tools refused)
 window/scripts/measure.sh /usr/bin/ewe-safe-app $S/theme-dark                 # the main window
 PERF_TYPE=1 window/scripts/measure.sh /usr/bin/ewe-safe-app $S/theme-dark --unlock   # + typed
-window/scripts/measure.sh window/target/release/ewe-safe-app-next $S/theme-dark
-PERF_TYPE=1 window/scripts/measure.sh window/target/release/ewe-safe-app-next $S/theme-dark --unlock
+window/scripts/measure.sh window/target/release/ewe-safe-app $S/theme-dark
+PERF_TYPE=1 window/scripts/measure.sh window/target/release/ewe-safe-app $S/theme-dark --unlock
 ```
 
 **The scenes** are `window/scripts/scenes.md` (made by `mock-shots.sh --list`; the definitions,
@@ -661,8 +665,8 @@ The phase-0 set (544 PNGs + `shots.log`) is in the session scratch folder
 S=<scratch folder>      # ref/ (mock-shots.sh's) new/ side/ home/
 cd window
 cargo build             # (or --profile fast) — the shots run on the demo, any build does
-scripts/shots.sh target/debug/ewe-safe-app-next $S                    # every scene of scenes.md
-scripts/shots.sh target/debug/ewe-safe-app-next $S main item-login    # some
+scripts/shots.sh target/debug/ewe-safe-app $S                    # every scene of scenes.md
+scripts/shots.sh target/debug/ewe-safe-app $S main item-login    # some
 python3 -I scripts/side.py $S                                         # $S/side/<scene>-<theme>.png
 python3 -I scripts/side.py $S main-dark prompt-unlock-light           # some
 ```
@@ -1188,3 +1192,18 @@ renderer glitch below), `ewe-facts.json` (ewe-safe's window toolkit); `vault-che
   1 e2e (161; the cage ones ignored, run by hand: all pass) — fmt, clippy `-D warnings`,
   `cargo ewe lint` clean; the root workspace's 319 tests pass. Next: the lead's calls in "Phase 4: the switch — checklist", then the switch when the
   owner says.
+- 2026-12-14: **the switch, 0.6.0-beta** (`feat/libewe-switch`; the owner: "release everything
+  that's missing, I will test it on my laptop"). `origin/main` (0.5.4-beta, the approve prompt
+  fails closed) merged in first: the daemon keeps 0.5.4's `window_allowed` (exit 0 **and** the
+  line `allow`) and the port's cleaned notification names. The last Tauri commit (`4bc9039`,
+  0.5.4-beta) is the tag **`tauri-final`**. `window/` is the window: package and binary
+  `ewe-safe-app`, the main window's app id `ewe-safe` (bus `org.ewe.ewe_safe`, the state folder
+  and a panic's journal tag `ewe-safe`), the prompts `ewe-safe-unlock`; libewe pinned at
+  `ddb04cb` (one Wayland data device per app: `[patch.crates-io]` gains `clipboard_wayland` beside
+  `iced_tiny_skia`, same rev). `app/` and `mock-shots.sh`, `mock-shot.py`,
+  `vite.mock.config.mjs` removed; the icons in `packaging/icons/`. PKGBUILD: the window with
+  `cargo build --release --locked --manifest-path window/Cargo.toml`, its tests in `check()`,
+  depends `wayland libxkbcommon` (no `webkit2gtk-4.1 gtk3`), makedepends `rust cargo git`;
+  release.yml without Node/WebKit/GTK; CI's `window` job (fmt, clippy `-D warnings`, tests, the
+  token lint at the pinned rev). The VM pass (Before 3) did not run before this release: the
+  owner tests on the laptop.

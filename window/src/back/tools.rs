@@ -1,4 +1,4 @@
-//! The desktop around the window (app/src-tauri/src/tools.rs, moved): the
+//! The desktop around the window (`tauri-final`'s app/src-tauri/src/tools.rs): the
 //! ewe tools it reads (`ewe-conf`, `ewe-cloud`, `ewe-remote`, `ewe-plugin`),
 //! the open windows for "Pick a window…", links, terminals, and ewe-sync.
 //! Every program runs as argv, never through a shell, with a time limit;

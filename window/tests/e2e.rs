@@ -578,7 +578,7 @@ fn prompt(sb: &Sandbox, args: &[&str], env: &[(&str, &str)], keys: &[&str]) -> (
         ])
         .args(["LANG=C.UTF-8", "LIBEWE_SCHEME=ewe-dark"])
         .arg(format!("EWE_SAFE_SOCKET={}", sb.socket().display()))
-        .arg(format!("BIN={}", env!("CARGO_BIN_EXE_ewe-safe-app-next")))
+        .arg(format!("BIN={}", env!("CARGO_BIN_EXE_ewe-safe-app")))
         .arg(format!("OUT={}", out.display()))
         .arg(format!("STEPS={}", keys.join("|")));
     for (k, v) in env {

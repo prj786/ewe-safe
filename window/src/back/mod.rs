@@ -1,8 +1,9 @@
 //! The back end: every docs/PROTOCOL.md verb the window uses, one typed
 //! async function each, over one [`Transport`] — the real daemon through
 //! `safe_client` (the CLI's client), or a stand-in (the demo, a test's
-//! recorder). This is what `app/src-tauri/src/lib.rs`, `ssh.rs` and
-//! `keyring.rs` were, without Tauri's IPC in the middle.
+//! recorder). This is what the Tauri window's `app/src-tauri/src/lib.rs`,
+//! `ssh.rs` and `keyring.rs` were (the tag `tauri-final`), without Tauri's
+//! IPC in the middle.
 //!
 //! - **Off the UI thread, never forever.** A call runs on tokio's blocking
 //!   pool with the protocol's wait (`safe_client::wait_for`, at least);

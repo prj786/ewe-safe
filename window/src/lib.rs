@@ -1,5 +1,5 @@
 //! Safe's window on libewe (docs/SAFE-LIBEWE.md): the main window
-//! (`ewe-safe-app-next` until the switch) and the compact prompts
+//! (the binary `ewe-safe-app`, app id `ewe-safe`) and the compact prompts
 //! (`--unlock`, `--confirm`, `--approve`: app id `ewe-safe-unlock`), one
 //! binary.
 //!

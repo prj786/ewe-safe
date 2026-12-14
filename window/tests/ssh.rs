@@ -1424,7 +1424,7 @@ fn ssh_keys_against_a_real_sandboxed_daemon() {
 /// screen, its own session bus, a throwaway HOME and runtime dir, `env -i`),
 /// typed at with wtype: its exit code and what it printed.
 fn approve_process(keys: &[&str]) -> (String, String) {
-    let bin = env!("CARGO_BIN_EXE_ewe-safe-app-next");
+    let bin = env!("CARGO_BIN_EXE_ewe-safe-app");
     let work = std::env::temp_dir().join(format!(
         "safe-approve-{}-{}",
         std::process::id(),

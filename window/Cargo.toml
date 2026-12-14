@@ -1,12 +1,12 @@
 # Safe's window on libewe (docs/SAFE-LIBEWE.md): its own Cargo project with
-# its own lock, outside the root workspace (which excludes window/), as app/
-# is: building and testing the daemon, the CLI and the store never needs a UI
-# toolkit. At the switch app/ goes and this stays.
+# its own lock, outside the root workspace (which excludes window/): building
+# and testing the daemon, the CLI and the store never needs a UI toolkit. The
+# window since 0.6.0-beta (the Tauri one is the tag `tauri-final`).
 [workspace]
 
 [package]
-name = "ewe-safe-app-next"
-version = "0.5.3-beta"
+name = "ewe-safe-app"
+version = "0.6.0-beta"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/prj786/ewe-safe"
@@ -17,16 +17,17 @@ description = "Safe, ewe's password manager: the window, on libewe"
 name = "safe_window"
 path = "src/lib.rs"
 
-# The binary = the main window's App::ID = its Wayland app id and its
-# single-instance bus name (org.ewe.ewe_safe_app_next) until the switch; the
+# The binary every caller runs (the CLI's unlock, the daemon's --approve, the
+# plugins, ewe Web, ewe-sync). The main window's App::ID is `ewe-safe` (0.5.3's
+# window class; the bus name org.ewe.ewe_safe), not the binary's name; the
 # compact prompts (`--unlock`, `--confirm`, `--approve`) are the same binary
 # with the app id `ewe-safe-unlock` and no single instance.
 [[bin]]
-name = "ewe-safe-app-next"
+name = "ewe-safe-app"
 path = "src/main.rs"
 
 [dependencies]
-libewe = { git = "https://github.com/prj786/libewe", rev = "0fa4886d8cf258ae1b685c9a046bfd515d5e91ac" }
+libewe = { git = "https://github.com/prj786/libewe", rev = "ddb04cb4fd30043422001a48ac46e2c2338c9cb1" }
 # docs/PROTOCOL.md v1: the same client the CLI and the Tauri window use
 safe-client = { path = "../crates/client" }
 serde = { version = "1", features = ["derive"] }
@@ -45,7 +46,7 @@ zbus = "5"
 tokio = { version = "1", features = ["rt", "sync", "time"] }
 
 [dev-dependencies]
-libewe = { git = "https://github.com/prj786/libewe", rev = "0fa4886d8cf258ae1b685c9a046bfd515d5e91ac", features = ["test-utils"] }
+libewe = { git = "https://github.com/prj786/libewe", rev = "ddb04cb4fd30043422001a48ac46e2c2338c9cb1", features = ["test-utils"] }
 iced_runtime = "0.14"
 
 # iced's software renderer with libewe's fixes (the clip mask filled once per
@@ -54,7 +55,12 @@ iced_runtime = "0.14"
 # rev it pins (ewe Files, Sync, Komble and Settings do the same); without it
 # toasts and menus darken frame by frame.
 [patch.crates-io]
-iced_tiny_skia = { git = "https://github.com/prj786/libewe", rev = "0fa4886d8cf258ae1b685c9a046bfd515d5e91ac" }
+iced_tiny_skia = { git = "https://github.com/prj786/libewe", rev = "ddb04cb4fd30043422001a48ac46e2c2338c9cb1" }
+# Required by libewe: its copy of clipboard_wayland, through which libewe serves
+# iced's text clipboard from its transfer worker, so the app keeps ONE Wayland
+# data device (Hyprland offers drops and the selection to a client's first one
+# only). Same source and rev as libewe.
+clipboard_wayland = { git = "https://github.com/prj786/libewe", rev = "ddb04cb4fd30043422001a48ac46e2c2338c9cb1" }
 
 [profile.release]
 codegen-units = 1

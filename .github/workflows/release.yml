@@ -17,10 +17,13 @@ jobs:
     container: archlinux:base-devel
     steps:
       - name: Install build dependencies
+        # rust ships cargo on Arch; git fetches libewe (the window's toolkit, a
+        # git dependency); github-cli is for the release upload. The window
+        # (libewe) opens Wayland and xkbcommon with dlopen: no web view, no
+        # GTK, no Node since 0.6.0-beta.
         run: |
           pacman -Syu --noconfirm --needed \
-            git nodejs npm rust openssl pkgconf github-cli \
-            webkit2gtk-4.1 gtk3 librsvg wl-clipboard \
+            git rust openssl pkgconf github-cli wl-clipboard \
             openssh  # check(): the SSH agent's tests run ssh-add/ssh-keygen
 
       - name: Check out the tag

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Launch ewe-safe-app-next (or any binary) inside a headless cage compositor
+# Launch ewe-safe-app (or any binary) inside a headless cage compositor
 # (nothing appears on the real screen), under its own session bus (single
 # instance never reaches the live desktop), in a scheme, and screenshot it
 # with grim; then print the app's RSS/PSS and close it. ewe Settings'
