@@ -30,6 +30,8 @@ use serde_json::{Value, json};
 
 const GITHUB: &str = "0b6d2a1c-3333-4c3d-8e9f-0a1b2c3d4e03";
 const DISCORD: &str = "0b6d2a1c-1111-4c3d-8e9f-0a1b2c3d4e01";
+/// Signs in with Google, no password of its own.
+const SPOTIFY: &str = "0b6d2a1c-9999-4c3d-8e9f-0a1b2c3d4e09";
 /// The fixture's GitHub password (devmock's, fake).
 const GITHUB_PW: &str = "Tq7!vR2#mZp9wL4@xK8s";
 /// Test values only, never a real secret.
@@ -51,6 +53,11 @@ fn select(id: &str) -> Message {
 /// The New menu's kind (the list's New button).
 fn new_of(k: Kind) -> Message {
     Message::Screen(ScreenMsg::Items(items::Msg::New(k)))
+}
+
+fn titled<'a>(a: &'a safe_window::Safe, title: &str) -> &'a safe_window::back::Item {
+    let found = a.cx.items.iter().find(|i| i.title == title);
+    found.unwrap_or_else(|| panic!("no item called {title}"))
 }
 
 fn paste(text: &str) -> Message {
@@ -146,6 +153,53 @@ fn a_new_login_sends_one_add_with_each_secret_once() {
             .is_some_and(|s| s.contains("-ad"))
     );
     assert_quiet(&a, &run, &[NEW_PW, NOTES, &generated]);
+}
+
+#[test]
+fn a_login_can_go_through_another_account_and_back() {
+    let tap = Tap::unlocked();
+    let mut run = Runner::new();
+    // the fixture's Spotify signs in with Google: the editor says so, and an
+    // unchanged one sends nothing about it
+    let mut a = editing(&tap, &mut run, SPOTIFY);
+    assert_eq!(a.screens.edit.signs_in, "Google");
+    run.send(&mut a, e(E::Title("Spotify Family".into())));
+    run.send(&mut a, e(E::Save));
+    run.settle(&mut a, STEP);
+    assert_eq!(
+        tap.of("edit"),
+        [json!({"id": SPOTIFY, "title": "Spotify Family"})]
+    );
+    // its own password again: "" takes the account away
+    tap.take();
+    run.send(&mut a, detail(D::Edit));
+    run.settle(&mut a, STEP);
+    run.send(&mut a, e(E::SignsIn(String::new())));
+    run.send(&mut a, e(E::Save));
+    run.settle(&mut a, STEP);
+    assert_eq!(tap.of("edit"), [json!({"id": SPOTIFY, "sign_in_with": ""})]);
+    assert!(titled(&a, "Spotify Family").sign_in_with.is_none());
+    // a new one, without a password
+    tap.take();
+    run.send(&mut a, Message::Key(KeyAct::New));
+    run.settle(&mut a, STEP);
+    for m in [
+        e(E::Title("Notes".into())),
+        e(E::Username("sam@example.org".into())),
+        e(E::SignsIn("Google".into())),
+        e(E::Save),
+    ] {
+        run.send(&mut a, m);
+    }
+    run.settle(&mut a, STEP);
+    assert_eq!(
+        tap.of("add"),
+        [json!({
+            "kind": "login", "title": "Notes", "username": "sam@example.org",
+            "url": [], "app": [], "tag": [], "sign_in_with": "Google",
+        })]
+    );
+    assert_eq!(titled(&a, "Notes").signs_in_with(), "Google");
 }
 
 #[test]

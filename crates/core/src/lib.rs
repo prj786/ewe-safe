@@ -20,6 +20,7 @@
 //!   authenticator answers (docs/FORMAT.md).
 //! - [`ssh`]: SSH keys as KeeAgent entries (KeePassXC's format), and
 //!   signing with them for the daemon's agent.
+//! - [`sso`]: "Sign in with Google", the login whose way in is another account.
 //! - [`card`]: cards and addresses, their fields, brands and expiry
 //!   (docs/SYSTEM.md §4).
 
@@ -39,6 +40,7 @@ pub mod refs;
 pub mod safe;
 pub mod search;
 pub mod ssh;
+pub mod sso;
 
 pub use item::{Draft, Field, Kind, Summary};
 pub use safe::{Error, Safe};

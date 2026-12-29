@@ -849,6 +849,16 @@ pub fn view<'a>(
                     stacked,
                 ));
             }
+            let through = item.signs_in_with();
+            if !through.is_empty() {
+                rows.push(kv_row(
+                    label("Sign in with"),
+                    value(through.to_string()),
+                    Vec::new(),
+                    false,
+                    stacked,
+                ));
+            }
             if item.has_password {
                 rows.push(secret_row(
                     "Password",
@@ -930,7 +940,7 @@ pub fn view<'a>(
                 .on_press(m(Msg::OpenUrl(url.clone())));
                 let open = icon_button(
                     "external-link",
-                    format!("Open {} in ewe Browser", format::host_of(url)),
+                    format!("Open {} in ewe Web", format::host_of(url)),
                 )
                 .variant(ewe::theme::IconVariant::Ghost)
                 .size(ControlSize::Sm)
@@ -953,6 +963,7 @@ pub fn view<'a>(
             }
             extras(&mut rows);
             if item.username.is_empty()
+                && through.is_empty()
                 && !item.has_password
                 && !item.has_otp
                 && item.passkey.is_none()

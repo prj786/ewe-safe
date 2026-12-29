@@ -389,6 +389,17 @@ fn generate(d: &Daemon, a: &Args) -> Result<(Zeroizing<String>, f64), Fail> {
     }
 }
 
+/// `sign_in_with`: the provider's name as Safe keeps it, "" for none.
+fn sign_in_with(a: &Args) -> Result<Option<String>, Fail> {
+    match s(a, "sign_in_with").map(str::trim) {
+        None => Ok(None),
+        Some("") => Ok(Some(String::new())),
+        Some(t) => safe_core::sso::read(t)
+            .map(|p| Some(p.name))
+            .ok_or_else(|| Fail::bad("--sign-in-with needs a name, such as Google")),
+    }
+}
+
 fn add(d: &Arc<Daemon>, a: &mut Args) -> Result<Value, Fail> {
     // a card's secrets leave the request first, whatever comes next
     let card_args = crate::cards::take_card(a)?;
@@ -401,6 +412,10 @@ fn add(d: &Arc<Daemon>, a: &mut Args) -> Result<Value, Fail> {
         _ => return Err(Fail::bad("--kind is login, note, card or address")),
     };
     crate::cards::check_kind(kind, card_args.is_some(), address.is_some())?;
+    let signs_in = sign_in_with(a)?.unwrap_or_default();
+    if kind != Kind::Login && !signs_in.is_empty() {
+        return Err(Fail::bad("--sign-in-with belongs to a login"));
+    }
     // a card's or an address's title has a default ("Visa •• 4242", "Home")
     let title = match s(a, "title").map(str::trim).filter(|t| !t.is_empty()) {
         Some(t) => t.to_string(),
@@ -414,6 +429,7 @@ fn add(d: &Arc<Daemon>, a: &mut Args) -> Result<Value, Fail> {
         websites: list(a, "url"),
         apps: list(a, "app"),
         tags: list(a, "tag"),
+        sign_in_with: signs_in,
         ..Draft::default()
     };
     if let Some(p) = secret(a, "password_value") {
@@ -466,6 +482,7 @@ fn edit(d: &Arc<Daemon>, a: &mut Args) -> Result<Value, Fail> {
         return Err(Fail::bad("A title can't be empty."));
     }
     let username = s(a, "username").map(|u| u.trim().to_string());
+    let signs_in = sign_in_with(a)?;
     let (urls, apps, tags) = (list(a, "url"), list(a, "app"), list(a, "tag"));
     let (no_apps, no_tags) = (list(a, "remove_app"), list(a, "remove_tag"));
     let clear_url = b(a, "clear_url");
@@ -495,6 +512,13 @@ fn edit(d: &Arc<Daemon>, a: &mut Args) -> Result<Value, Fail> {
         if let Some(u) = username {
             changed |= draft.username != u;
             draft.username = u;
+        }
+        if let Some(p) = signs_in {
+            if draft.kind != Kind::Login && !p.is_empty() {
+                return Err(Fail::bad("--sign-in-with belongs to a login"));
+            }
+            changed |= draft.sign_in_with != p;
+            draft.sign_in_with = p;
         }
         if clear_url && !draft.websites.is_empty() {
             draft.websites.clear();

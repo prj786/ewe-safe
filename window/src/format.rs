@@ -419,6 +419,31 @@ pub const BRANDS: [(&str, &str); 10] = [
     ("other", "Other card"),
 ];
 
+/// The accounts people sign in with, as safe_core::sso names them; the editor
+/// offers these and keeps any other name an item already has.
+pub const PROVIDERS: [&str; 20] = [
+    "Google",
+    "Apple",
+    "Microsoft",
+    "GitHub",
+    "GitLab",
+    "Facebook",
+    "X",
+    "LinkedIn",
+    "Amazon",
+    "Discord",
+    "Slack",
+    "Yahoo",
+    "PayPal",
+    "Twitch",
+    "Steam",
+    "Spotify",
+    "Dropbox",
+    "Atlassian",
+    "Bitbucket",
+    "Okta",
+];
+
 /// "visa" → "Visa"; an unknown brand is a card.
 pub fn brand_name(b: &str) -> &'static str {
     if b.is_empty() || b == "other" {

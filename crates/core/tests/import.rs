@@ -304,6 +304,72 @@ fn op_items_map_like_the_export() {
     assert!(asked.iter().any(|f| !f.document && f.file == "f1"));
 }
 
+/// 1Password's "sign in with" field has no documented shape, so every form it
+/// may take is read, and one Safe can't read stays a custom field.
+#[test]
+fn a_sign_in_with_field_names_the_provider_and_a_secret_never_does() {
+    let login = |fields: Value| -> Batch {
+        let item = serde_json::json!({
+            "id": "s1", "title": "Figma", "category": "LOGIN",
+            "vault": {"id": "v", "name": "Personal"},
+            "fields": fields,
+        });
+        let mut none = |_: &OpFile| -> Fetched { Err("no files".into()) };
+        import::read_op(&[(item, "Personal".to_string())], &mut none)
+    };
+    for f in [
+        serde_json::json!({"id": "a", "type": "SSOLOGIN", "label": "provider", "value": "google"}),
+        serde_json::json!({"id": "a", "type": "SSO_LOGIN", "label": "x", "value": {"provider": "google"}}),
+        serde_json::json!({"id": "a", "type": "STRING", "label": "sign in with", "value": "Google"}),
+        serde_json::json!({"id": "a", "type": "URL", "label": "Sign in with", "value": "https://accounts.google.com"}),
+    ] {
+        let b = login(serde_json::json!([
+            {"id": "username", "purpose": "USERNAME", "type": "STRING", "label": "username", "value": "sam@example.org"},
+            f,
+        ]));
+        let i = find(&b, "Figma");
+        assert_eq!(i.draft.sign_in_with, "Google", "{f}");
+        assert_eq!(i.draft.username, "sam@example.org");
+        assert!(i.fields.is_empty(), "taken, not kept twice: {f}");
+    }
+
+    // a concealed value is a secret whatever its label says
+    let b = login(serde_json::json!([
+        {"id": "a", "type": "CONCEALED", "label": "sign in with", "value": "hunter2-secret"},
+    ]));
+    let i = find(&b, "Figma");
+    assert_eq!(i.draft.sign_in_with, "");
+    assert!(i.fields.iter().all(|f| f.protected), "still protected");
+    assert_eq!(i.fields.len(), 1);
+
+    // the same field in the 1PUX export
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(PUX)).unwrap();
+    let mut root: Value = serde_json::from_reader(zip.by_name("export.data").unwrap()).unwrap();
+    let mut put = 0;
+    for v in root["accounts"][0]["vaults"].as_array_mut().unwrap() {
+        for item in v["items"].as_array_mut().unwrap() {
+            if item["overview"]["title"] == "Discord" {
+                item["details"]["sections"].as_array_mut().unwrap().push(serde_json::json!({
+                    "title": "", "fields": [{"id": "z", "title": "sign in with", "value": {"ssoLogin": {"provider": "google"}}}],
+                }));
+                put += 1;
+            }
+        }
+    }
+    assert_eq!(put, 1);
+    let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    out.start_file("export.data", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    std::io::Write::write_all(&mut out, root.to_string().as_bytes()).unwrap();
+    let b = import::read_1pux(&out.finish().unwrap().into_inner()).expect("read");
+    assert_eq!(find(&b, "Discord").draft.sign_in_with, "Google");
+    assert_eq!(
+        find(&b, "GitHub").draft.sign_in_with,
+        "",
+        "only the one that has it"
+    );
+}
+
 fn existing_discord() -> Draft {
     Draft {
         kind: Kind::Login,

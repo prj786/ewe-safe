@@ -10,6 +10,7 @@
 //! | apps (the `Super+P` pins) | tags `app:<window-class>` |
 //! | kind Note | custom data `ewe.kind = note`; its text is protected |
 //! | kind SSH key | custom data `ewe.kind = ssh-key` (or a `KeeAgent.settings` attachment); its text is protected |
+//! | "Sign in with Google" | the plain field `Sign in with` ([`crate::sso`]) |
 //! | passkey | KeePassXC's `KPEX_PASSKEY_*` fields ([`crate::passkey`]) |
 //! | kind Card, kind Address | custom data `ewe.kind = card` / `address`; their fields are [`crate::card`]'s; the notes protected |
 //!
@@ -85,6 +86,8 @@ pub struct Summary {
     pub modified: Option<NaiveDateTime>,
     /// The item's passkey (KeePassXC's fields), never its key.
     pub passkey: Option<crate::passkey::Info>,
+    /// The account a login signs in with ("Google"), None for a password.
+    pub sign_in_with: Option<crate::sso::Provider>,
     /// An SSH key's public part; None for the other kinds.
     pub ssh: Option<crate::ssh::Info>,
     /// A card's brand, last four digits, expiry and holder; None for the
@@ -109,6 +112,8 @@ pub struct Draft {
     pub notes: Zeroizing<String>,
     /// An `otpauth://` URI, empty for none.
     pub otp: Zeroizing<String>,
+    /// The provider a login signs in with ("Google"), empty for none.
+    pub sign_in_with: String,
     /// A card's fields (kind Card only).
     pub card: crate::card::Card,
     /// An address's fields (kind Address only).
@@ -228,6 +233,9 @@ pub fn summary_of(id: String, entry: &Entry, folder: String) -> Summary {
         has_otp: entry.get(OTP).is_some_and(|p| !p.is_empty()),
         modified: entry.times.last_modification,
         passkey: crate::passkey::info_of(entry),
+        sign_in_with: (kind == Kind::Login)
+            .then(|| crate::sso::of(entry))
+            .flatten(),
         // filled by crate::ssh::refine, which needs the entry's attachments
         ssh: None,
         card: (kind == Kind::Card).then(|| crate::card::card_info(entry)),
@@ -248,6 +256,11 @@ pub fn draft_of(entry: &Entry) -> Draft {
         tags,
         notes: Zeroizing::new(text(entry, fields::NOTES)),
         otp: Zeroizing::new(text(entry, OTP)),
+        sign_in_with: (kind == Kind::Login)
+            .then(|| crate::sso::of(entry))
+            .flatten()
+            .map(|p| p.name)
+            .unwrap_or_default(),
         card: if kind == Kind::Card {
             crate::card::card_of(entry)
         } else {
@@ -313,6 +326,7 @@ pub fn apply(entry: &mut Entry, draft: &Draft) {
     match draft.kind {
         Kind::Card => crate::card::apply_card(entry, &draft.card),
         Kind::Address => crate::card::apply_address(entry, &draft.address),
+        Kind::Login => crate::sso::apply(entry, &draft.sign_in_with),
         _ => {}
     }
 
