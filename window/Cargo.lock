@@ -1037,7 +1037,7 @@ dependencies = [
 
 [[package]]
 name = "ewe-safe-app"
-version = "0.7.0-beta"
+version = "0.7.1-beta"
 dependencies = [
  "iced_graphics",
  "iced_renderer",
@@ -3625,7 +3625,7 @@ dependencies = [
 
 [[package]]
 name = "safe-client"
-version = "0.7.0-beta"
+version = "0.7.1-beta"
 dependencies = [
  "libc",
  "serde_json",

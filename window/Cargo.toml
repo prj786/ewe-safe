@@ -6,7 +6,7 @@
 
 [package]
 name = "ewe-safe-app"
-version = "0.7.0-beta"
+version = "0.7.1-beta"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/prj786/ewe-safe"
