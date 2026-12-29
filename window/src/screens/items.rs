@@ -237,8 +237,8 @@ fn none(kind: Option<Kind>) -> Option<(&'static str, &'static str, &'static str)
             "A note keeps a secret that isn’t a login: a Wi-Fi password, recovery codes.",
             "New note",
         ),
-        Kind::Card => ("No cards yet", "ewe Browser fills a card’s number and expiry for you.", "New card"),
-        Kind::Address => ("No addresses yet", "ewe Browser fills your name and address into forms.", "New address"),
+        Kind::Card => ("No cards yet", "ewe Web fills a card’s number and expiry for you.", "New card"),
+        Kind::Address => ("No addresses yet", "ewe Web fills your name and address into forms.", "New address"),
         _ => return None,
     })
 }
@@ -291,7 +291,12 @@ pub fn desc(i: &Item, cx: &Cx) -> String {
             }
         }
         _ => {
-            let who = if !i.username.is_empty() {
+            let through = i.signs_in_with();
+            let who = if !through.is_empty() && !i.username.is_empty() {
+                format!("{through} · {}", i.username)
+            } else if !through.is_empty() {
+                format!("Sign in with {through}")
+            } else if !i.username.is_empty() {
                 i.username.clone()
             } else if let Some(u) = i.urls.first() {
                 format::host_of(u)

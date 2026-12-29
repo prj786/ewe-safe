@@ -133,6 +133,8 @@ pub struct State {
     pub was: Option<Item>,
     pub title: String,
     pub username: String,
+    /// The account this login goes through ("Google"), "" for its own.
+    pub signs_in: String,
     pub password: Secret,
     pub show_pw: bool,
     pub urls: Vec<String>,
@@ -188,6 +190,7 @@ pub enum Msg {
     Revealed(u64, String, Result<Revealed, Reply>),
     Title(String),
     Username(String),
+    SignsIn(String),
     Password(Secret),
     TogglePassword,
     Number(Secret),
@@ -237,6 +240,7 @@ impl std::fmt::Debug for State {
             .field("was", &self.was.as_ref().map(|w| &w.id))
             .field("title", &r(&self.title))
             .field("username", &r(&self.username))
+            .field("signs_in", &self.signs_in)
             .field("password", &self.password)
             .field("show_pw", &self.show_pw)
             .field("urls", &lens(&self.urls))
@@ -278,6 +282,7 @@ impl std::fmt::Debug for Msg {
             Msg::Revealed(n, field, res) => write!(f, "Revealed({n}, {field}, {})", ok(res.is_ok())),
             Msg::Title(v) => write!(f, "Title({:?})", r(v)),
             Msg::Username(v) => write!(f, "Username({:?})", r(v)),
+            Msg::SignsIn(v) => write!(f, "SignsIn({v:?})"),
             Msg::Password(v) => write!(f, "Password({v:?})"),
             Msg::TogglePassword => f.write_str("TogglePassword"),
             Msg::Number(v) => write!(f, "Number({v:?})"),
@@ -460,6 +465,7 @@ fn start(st: &mut State, cx: &mut Cx, e: Editing) -> Task<Message> {
     if let Some(w) = &was {
         st.title = w.title.clone();
         st.username = w.username.clone();
+        st.signs_in = w.signs_in_with().to_string();
         st.urls = w.urls.clone();
         st.apps = w.apps.clone();
         st.tags = w.tags.clone();
@@ -639,6 +645,10 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
         }
         Msg::Username(u) => {
             st.username = u;
+            Task::none()
+        }
+        Msg::SignsIn(p) => {
+            st.signs_in = p;
             Task::none()
         }
         Msg::Password(p) => {
@@ -983,6 +993,9 @@ fn save(st: &mut State, cx: &mut Cx) -> Task<Message> {
                 .set("username", st.username.clone())
                 .set("url", st.urls.clone())
                 .set("app", st.apps.clone());
+            if !st.signs_in.is_empty() {
+                a = a.set("sign_in_with", st.signs_in.clone());
+            }
             if !st.password.is_empty() {
                 a = a.secret("password_value", std::mem::take(&mut st.password));
             }
@@ -1069,6 +1082,10 @@ fn save(st: &mut State, cx: &mut Cx) -> Task<Message> {
         if is_login {
             if st.username != was.username {
                 a = a.set("username", st.username.clone());
+                changes = true;
+            }
+            if st.signs_in != was.signs_in_with() {
+                a = a.set("sign_in_with", st.signs_in.clone());
                 changes = true;
             }
             if !st.password.is_empty() && st.password.expose() != st.was_password.expose() {
@@ -1288,7 +1305,7 @@ pub fn demo(d: &Demo, verb: &str, args: &Value) -> Option<Value> {
             "id": id, "kind": kind, "title": s(args, "title"), "username": s(args, "username"),
             "urls": list(args, "url"), "apps": list(args, "app"), "tags": list(args, "tag"),
             "folder": "", "has_password": args.get("password_value").is_some(), "has_otp": false,
-            "modified": modified, "passkey": null, "ssh": null, "card": null, "address": null,
+            "modified": modified, "sign_in_with": signs_in(args), "passkey": null, "ssh": null, "card": null, "address": null,
             "_notes": s(args, "notes"), "_password": s(args, "password_value"),
         });
         if kind == "card" {
@@ -1328,6 +1345,9 @@ pub fn demo(d: &Demo, verb: &str, args: &Value) -> Option<Value> {
     }
     if let Some(u) = args.get("username") {
         i["username"] = u.clone();
+    }
+    if args.get("sign_in_with").is_some() {
+        i["sign_in_with"] = signs_in(args);
     }
     if let Some(p) = args.get("password_value").and_then(Value::as_str).filter(|p| !p.is_empty()) {
         i["_password"] = json!(p);
@@ -1388,6 +1408,14 @@ pub fn demo(d: &Demo, verb: &str, args: &Value) -> Option<Value> {
     }
     i["modified"] = json!(modified);
     Some(json!({"ok": true, "sync": sync}))
+}
+
+/// The demo's answer for `sign_in_with`: "Google" → `{provider, name}`.
+fn signs_in(args: &Value) -> Value {
+    match args.get("sign_in_with").and_then(Value::as_str) {
+        Some(p) if !p.is_empty() => json!({"provider": p.to_lowercase(), "name": p}),
+        _ => Value::Null,
+    }
 }
 
 /// "08/29" → "08/2029".

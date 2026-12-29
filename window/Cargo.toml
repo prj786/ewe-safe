@@ -6,7 +6,7 @@
 
 [package]
 name = "ewe-safe-app"
-version = "0.6.0-beta"
+version = "0.7.0-beta"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/prj786/ewe-safe"
@@ -27,7 +27,7 @@ name = "ewe-safe-app"
 path = "src/main.rs"
 
 [dependencies]
-libewe = { git = "https://github.com/prj786/libewe", rev = "ddb04cb4fd30043422001a48ac46e2c2338c9cb1" }
+libewe = { git = "https://github.com/prj786/libewe", rev = "2f9da52037eb552b24ae48aec2e160ae73c24d8c" }
 # docs/PROTOCOL.md v1: the same client the CLI and the Tauri window use
 safe-client = { path = "../crates/client" }
 serde = { version = "1", features = ["derive"] }
@@ -46,8 +46,13 @@ zbus = "5"
 tokio = { version = "1", features = ["rt", "sync", "time"] }
 
 [dev-dependencies]
-libewe = { git = "https://github.com/prj786/libewe", rev = "ddb04cb4fd30043422001a48ac46e2c2338c9cb1", features = ["test-utils"] }
+libewe = { git = "https://github.com/prj786/libewe", rev = "2f9da52037eb552b24ae48aec2e160ae73c24d8c", features = ["test-utils"] }
 iced_runtime = "0.14"
+# tests/scroll.rs times a frame of the software renderer
+iced_graphics = "0.14"
+iced_renderer = "0.14"
+iced_tiny_skia = "0.14"
+tiny-skia = "0.11"
 
 # iced's software renderer with libewe's fixes (the clip mask filled once per
 # clip, a shadow clipped to the damage, damage regions merged): libewe carries
@@ -55,12 +60,12 @@ iced_runtime = "0.14"
 # rev it pins (ewe Files, Sync, Komble and Settings do the same); without it
 # toasts and menus darken frame by frame.
 [patch.crates-io]
-iced_tiny_skia = { git = "https://github.com/prj786/libewe", rev = "ddb04cb4fd30043422001a48ac46e2c2338c9cb1" }
+iced_tiny_skia = { git = "https://github.com/prj786/libewe", rev = "2f9da52037eb552b24ae48aec2e160ae73c24d8c" }
 # Required by libewe: its copy of clipboard_wayland, through which libewe serves
 # iced's text clipboard from its transfer worker, so the app keeps ONE Wayland
 # data device (Hyprland offers drops and the selection to a client's first one
 # only). Same source and rev as libewe.
-clipboard_wayland = { git = "https://github.com/prj786/libewe", rev = "ddb04cb4fd30043422001a48ac46e2c2338c9cb1" }
+clipboard_wayland = { git = "https://github.com/prj786/libewe", rev = "2f9da52037eb552b24ae48aec2e160ae73c24d8c" }
 
 [profile.release]
 codegen-units = 1

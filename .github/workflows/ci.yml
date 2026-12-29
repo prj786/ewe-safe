@@ -39,7 +39,7 @@ jobs:
   window:
     runs-on: ubuntu-latest
     env:
-      LIBEWE_REV: ddb04cb4fd30043422001a48ac46e2c2338c9cb1
+      LIBEWE_REV: 2f9da52037eb552b24ae48aec2e160ae73c24d8c
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

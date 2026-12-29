@@ -1,5 +1,6 @@
 //! Ranking items for what the user typed. Only what a [`Summary`] shows is
-//! searched (title, website hosts, username, tags, apps, folder; a card's
+//! searched (title, website hosts, username, tags, apps, folder, the account
+//! it signs in with; a card's
 //! holder, brand and last four digits; an address's name, first line, city
 //! and country): never a password, a note or a card's number. Every word
 //! typed must match something.
@@ -45,6 +46,12 @@ fn word_score(s: &Summary, word: &str) -> u32 {
         .any(|t| t.to_lowercase().contains(word));
     if in_labels {
         best = best.max(30);
+    }
+    // "google" finds what you sign in to with Google, after everything else
+    if let Some(p) = &s.sign_in_with
+        && p.name.to_lowercase().starts_with(word)
+    {
+        best = best.max(20);
     }
     if let Some(c) = &s.card {
         if c.holder.to_lowercase().contains(word) {
@@ -237,6 +244,7 @@ mod tests {
             has_otp: false,
             modified: None,
             passkey: None,
+            sign_in_with: None,
             ssh: None,
             card: None,
             address: None,

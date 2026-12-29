@@ -1108,7 +1108,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     parts.push(list([
         switch_row(
             "Ask for my password before filling a card",
-            "ewe Browser fills a card only after you type your password. Once is enough for 5 minutes.",
+            "ewe Web fills a card only after you type your password. Once is enough for 5 minutes.",
             flag(cx, "confirm_cards"),
             Some(|v| m(Msg::Set("confirm_cards", json!(v)))),
         ),

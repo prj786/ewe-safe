@@ -472,6 +472,34 @@ fn a_safe_on_this_computer_from_init_to_restart() {
     s.ok(&["edit", &discord, "--remove-app", "discord"]);
     assert_eq!(s.ok(&["show", &discord])["item"]["apps"], json!([]));
 
+    // "Sign in with Google": shown, found, changed and taken away again
+    assert_eq!(
+        s.ok(&["show", &discord])["item"]["sign_in_with"],
+        Value::Null
+    );
+    s.ok(&["edit", &discord, "--sign-in-with", "accounts.google.com"]);
+    assert_eq!(
+        s.ok(&["show", &discord])["item"]["sign_in_with"],
+        json!({"provider": "google", "name": "Google"})
+    );
+    assert_eq!(s.ok(&["search", "google"])["items"][0]["title"], "Discord");
+    s.ok(&["edit", &discord, "--username", "sam3"]);
+    assert_eq!(
+        s.ok(&["show", &discord])["item"]["sign_in_with"]["name"],
+        "Google",
+        "another edit leaves it"
+    );
+    assert_eq!(
+        s.cli(&["edit", &note, "--sign-in-with", "Google"])["ok"],
+        false,
+        "a note signs in nowhere"
+    );
+    s.ok(&["edit", &discord, "--sign-in-with", ""]);
+    assert_eq!(
+        s.ok(&["show", &discord])["item"]["sign_in_with"],
+        Value::Null
+    );
+
     // the recycle bin
     s.ok(&["rm", &note]);
     assert_eq!(s.titles(), ["Discord", "Mail"]);

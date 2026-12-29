@@ -431,6 +431,7 @@ mod tests {
             has_otp: false,
             modified: None,
             passkey: None,
+            sign_in_with: None,
             ssh: None,
             card: None,
             address: None,

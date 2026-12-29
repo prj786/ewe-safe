@@ -31,6 +31,7 @@ use crate::item::{Draft, Kind, Summary};
 use crate::otp::Totp;
 use crate::search;
 use crate::ssh::{self, KeyFile};
+use crate::sso;
 
 /// An attachment bigger than this stays out: the whole safe travels to its
 /// place on every save.
@@ -467,6 +468,8 @@ struct Builder {
     tags: Vec<String>,
     notes: Zeroizing<String>,
     otp: Zeroizing<String>,
+    /// "Google", for a login that signs in with another account.
+    sign_in_with: String,
     /// A Note's field listing, by section.
     lines: Zeroizing<String>,
     section_shown: String,
@@ -514,6 +517,7 @@ impl Builder {
             tags: Vec::new(),
             notes: Zeroizing::new(String::new()),
             otp: Zeroizing::new(String::new()),
+            sign_in_with: String::new(),
             lines: Zeroizing::new(String::new()),
             section_shown: String::new(),
             fields: Vec::new(),
@@ -653,6 +657,27 @@ impl Builder {
                 }
             }
         }
+    }
+
+    /// 1Password's "sign in with" field on a Login. Its shape is not
+    /// documented, so the label or a type naming SSO is enough, and a value
+    /// that names no provider stays a custom field (false).
+    fn take_sign_in_with(&mut self, id: &str, label: &str, form: &str, value: &Value) -> bool {
+        let named = sso::is_label(label)
+            || sso::is_label(id)
+            || ["ssologin", "sso_login", "signinwith"].contains(&form.to_lowercase().as_str());
+        if self.kind != Kind::Login || !named || !self.sign_in_with.is_empty() {
+            return false;
+        }
+        // a concealed value is a secret, whatever its label says
+        if form.eq_ignore_ascii_case("concealed") {
+            return false;
+        }
+        let Some(p) = sso::read_json(value) else {
+            return false;
+        };
+        self.sign_in_with = p.name;
+        true
     }
 
     fn old_password(&mut self, value: &str, time: Option<NaiveDateTime>) {
@@ -912,6 +937,7 @@ impl Builder {
                 tags: self.tags,
                 notes,
                 otp: self.otp,
+                sign_in_with: self.sign_in_with,
                 card: self.card,
                 address: self.address,
             },
@@ -1069,6 +1095,12 @@ fn item_1pux(
                 .filter(|t| !t.trim().is_empty())
                 .unwrap_or_else(|| st(f, "id"));
             let value = f.get("value").unwrap_or(&Value::Null);
+            // {"ssoLogin": …}: the kind of value is its key
+            if let Some((form, v)) = value.as_object().and_then(|o| o.iter().next())
+                && b.take_sign_in_with(st(f, "id"), label, form, v)
+            {
+                continue;
+            }
             // an Identity's address is taken whole, not as one line
             if let Some(addr) = value.get("address")
                 && b.take_address(addr)
@@ -1442,6 +1474,9 @@ fn item_op(
             .filter(|l| !l.trim().is_empty())
             .unwrap_or_else(|| st(f, "id"));
         let value = f.get("value").unwrap_or(&Value::Null);
+        if b.take_sign_in_with(st(f, "id"), label, st(f, "type"), value) {
+            continue;
+        }
         if st(f, "type").eq_ignore_ascii_case("ADDRESS") && b.take_address(value) {
             continue;
         }

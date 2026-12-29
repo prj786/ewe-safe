@@ -11,8 +11,8 @@ pkgname=ewe-safe
 # -alpha/-beta, an Arch pkgver may not hold a hyphen; 0.1.0alpha sorts below
 # 0.1.0 under vercmp). The archive is addressed by the TAG, so the source URL
 # and the directory follow _tag, never pkgver.
-_tag=v0.6.0-beta
-pkgver=0.6.0beta
+_tag=v0.7.0-beta
+pkgver=0.7.0beta
 pkgrel=1
 pkgdesc="ewe Safe — the password manager: one KeePass file in a place you choose, filled with Super+P"
 arch=('x86_64' 'aarch64')

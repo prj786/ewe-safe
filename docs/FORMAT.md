@@ -30,6 +30,7 @@ The reference the daemon is built against. The decisions are in PLAN.md
 | apps (the `Super+P` pins) | tags `app:<window-class>` |
 | kind Note | custom data `ewe.kind = note`; its notes are protected |
 | kind SSH key | a KeeAgent entry, below; custom data `ewe.kind = ssh-key`, its notes protected |
+| "Sign in with" | the plain custom field `Sign in with`, the provider's name (`Google`); a protected field of that name is somebody's secret and is never read or removed |
 | passkey | KeePassXC's `KPEX_PASSKEY_*` fields and the tag `Passkey` (below) |
 | kind Card, kind Address | custom data `ewe.kind = card` / `address`; plain fields (below, "Cards and addresses") |
 

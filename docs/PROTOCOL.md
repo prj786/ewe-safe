@@ -83,6 +83,7 @@ protected custom field are.
   "has_password": true,
   "has_otp": false,
   "modified": "2026-10-14T16:02:11Z",
+  "sign_in_with": {"provider": "google", "name": "Google"},
   "passkey": {"rp_id": "discord.com", "username": "sam"},
   "ssh": null,
   "card": null,
@@ -107,6 +108,13 @@ protected custom field are.
 - `apps`: window classes, from the entry's `app:<class>` tags; `tags` are the
   other tags (`app:*` excluded).
 - `folder`: the group path below the root, `""` at the root.
+- `sign_in_with`: the account a login goes through ("Sign in with
+  Google"), `{"provider", "name"}`, or `null` (every other login and
+  kind). `provider` is lower case letters, digits and hyphens (`google`,
+  `apple`, `microsoft`, `github`, …; a name Safe doesn't know becomes its
+  own id), `name` is what a person reads. The account is the login's
+  `username`. No secret, and Safe signs in nowhere with it: ewe Web offers
+  it on the site and presses the site's own button.
 - `passkey`: the item's passkey, `{"rp_id", "username"}` (the site's
   `user.name`), or `null`. Never the key, the credential id or the user
   handle.
@@ -173,8 +181,8 @@ protected custom field are.
 | `show` | `<id>` | `item: summary + "notes"` for a login (a note's, an SSH key's, a card's and an address's notes only with `--reveal-notes`). An address's `address` has every part: `name`, `full_name`, `organization`, `line1`, `line2`, `city`, `region`, `postal_code`, `country`, `phone`, `email`. A card's number, code and PIN never: `reveal` them |
 | `reveal` | `<id> --field password\|username\|otp\|notes\|<custom name> [--json]` | bare value; with `--json`: `value` (and `expires_in` seconds for `otp`). On an SSH key, `private_key` is the key (OpenSSH form) and `public_key` its public line |
 | `copy` | `<id> --field … [--clear-after S]` | `copied`, `cleared_after` (seconds; default `[safe] clipboard_clear_seconds`, 0 = keep). The daemon runs `wl-copy` (value on stdin) after dropping the clipboard plugin's `$XDG_RUNTIME_DIR/ewe-clip-skip` marker, so the history skips it — `wl-copy` can't offer the `x-kde-passwordManagerHint` type next to the text. It clears the clipboard later, and on lock, only if it still holds this value (it keeps a hash, not the value). The CLI sends its `WAYLAND_DISPLAY` as `wayland_display` |
-| `add` | `--kind login\|note --title T [--username U] [--url U]… [--app CLASS]… [--tag T]… [--folder F] [--generate [--length N \| --words N]] [--password-stdin] [--notes-stdin]` | `item_id` (the new item's id — not `id`, which is the socket's own request id), `sync`. `--folder Work/Mail` makes the folders that are missing. The item is in the cache (verified) when the answer comes; the place gets it moments later, so `sync.state` is usually `pending` here |
-| `edit` | `<id>` + the same fields (`--clear-url`, `--remove-app C`, `--remove-tag T` to remove) | `sync`. `--title`, `--username`, a password and notes replace; `--url`, `--app` and `--tag` add what isn't there yet (apps and tags compare without case); `--clear-url` empties the websites first; `--folder` moves the item (`""` = the top). An edit that changes nothing saves nothing |
+| `add` | `--kind login\|note --title T [--username U] [--sign-in-with P] [--url U]… [--app CLASS]… [--tag T]… [--folder F] [--generate [--length N \| --words N]] [--password-stdin] [--notes-stdin]` | `item_id` (the new item's id — not `id`, which is the socket's own request id), `sync`. `--folder Work/Mail` makes the folders that are missing. The item is in the cache (verified) when the answer comes; the place gets it moments later, so `sync.state` is usually `pending` here |
+| `edit` | `<id>` + the same fields (`--clear-url`, `--remove-app C`, `--remove-tag T` to remove) | `sync`. `--title`, `--username`, `--sign-in-with` (a name, an id or an address; `""` takes it away; logins only), a password and notes replace; `--url`, `--app` and `--tag` add what isn't there yet (apps and tags compare without case); `--clear-url` empties the websites first; `--folder` moves the item (`""` = the top). An edit that changes nothing saves nothing |
 | `rm` | `<id>` | `sync` (the item goes to the recycle bin) |
 | `restore` | `<id>` | `sync` |
 | `generate` | `[--length N \| --words N] [--no-symbols] [--no-digits]` | `value`, `bits` (estimated entropy). Needs no safe |

@@ -49,6 +49,7 @@ const VALUES: &[&str] = &[
     "clear-after",
     "remove-app",
     "remove-tag",
+    "sign-in-with",
     "vault",
     "account",
     "rp",

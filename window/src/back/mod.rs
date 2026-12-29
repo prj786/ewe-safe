@@ -205,6 +205,13 @@ pub enum Kind {
     Other,
 }
 
+impl Item {
+    /// "Google" for a login that signs in with Google; "" for one that doesn't.
+    pub fn signs_in_with(&self) -> &str {
+        self.sign_in_with.as_ref().map_or("", |p| p.name.as_str())
+    }
+}
+
 impl Kind {
     /// The protocol's word (`list --kind`).
     pub fn word(self) -> &'static str {
@@ -244,10 +251,21 @@ pub struct Item {
     #[serde(deserialize_with = "or_default")]
     pub has_otp: bool,
     pub modified: Option<String>,
+    pub sign_in_with: Option<SignIn>,
     pub passkey: Option<Passkey>,
     pub ssh: Option<SshInfo>,
     pub card: Option<CardInfo>,
     pub address: Option<Address>,
+}
+
+/// The account a login goes through ("Sign in with Google"): no secret.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct SignIn {
+    #[serde(deserialize_with = "or_default")]
+    pub provider: String,
+    #[serde(deserialize_with = "or_default")]
+    pub name: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -373,6 +391,7 @@ pub const ITEM_KEYS: &[&str] = &[
     "kind",
     "title",
     "username",
+    "sign_in_with",
     "url",
     "app",
     "tag",

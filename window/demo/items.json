@@ -178,11 +178,15 @@
     "money"
    ],
    "folder": "",
-   "has_password": true,
+   "has_password": false,
    "has_otp": false,
    "modified": "2026-06-14T21:10:00Z",
    "_notes": "",
-   "_password": "Sp!9vQ2#kL7m",
+   "_password": "",
+   "sign_in_with": {
+    "provider": "google",
+    "name": "Google"
+   },
    "passkey": null
   },
   {

@@ -338,6 +338,28 @@ fn address_fields<'a>(st: &'a State, cols: &mut Vec<Element<'a, Message>>) {
 fn login_fields<'a>(st: &'a State, cols: &mut Vec<Element<'a, Message>>) {
     let s = ewe::theme::tokens().size;
     cols.push(plain("Username", "", &st.username, Msg::Username).into());
+    let mut opts = vec![Opt {
+        id: Cow::Borrowed(""),
+        label: Cow::Borrowed("Its own password"),
+    }];
+    // a name Safe doesn't list stays what it is
+    let other = Some(st.signs_in.as_str())
+        .filter(|p| !p.is_empty() && !format::PROVIDERS.contains(p));
+    opts.extend(other.map(|p| Opt {
+        id: Cow::Owned(p.to_string()),
+        label: Cow::Owned(p.to_string()),
+    }));
+    opts.extend(format::PROVIDERS.iter().map(|p| Opt {
+        id: Cow::Borrowed(p),
+        label: Cow::Borrowed(p),
+    }));
+    let chosen = opts.iter().find(|o| o.id == st.signs_in.as_str()).cloned();
+    cols.push(
+        select(opts, chosen)
+            .label("Sign in with")
+            .on_change(|o: Opt| m(Msg::SignsIn(o.id.into_owned())))
+            .into(),
+    );
     let pw = secret_field(
         "",
         &st.password,
