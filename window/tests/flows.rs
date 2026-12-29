@@ -450,9 +450,14 @@ fn changed_reads_the_items_again_and_the_shown_item_too() {
     tap.take();
     run.send(&mut a, Message::Event(Event::Safe(SafeEvent::Changed)));
     run.settle(&mut a, STEP);
-    // as the page did: refresh() asks status at once, the item's $effect
-    // reads it again, then the items come
-    assert_eq!(tap.names(), ["status", "show", "list", "list"]);
+    // refresh() asks status and the open item is read again, side by side: in
+    // either order; the items come once status has answered
+    let names = tap.names();
+    let mut sorted = names.clone();
+    sorted.sort();
+    assert_eq!(sorted, ["list", "list", "show", "status"]);
+    let first = |verb: &str| names.iter().position(|n| n == verb);
+    assert!(first("status") < first("list"), "{names:?}");
 }
 
 #[test]
