@@ -508,7 +508,7 @@ fn login_unlock_checks_the_password_then_seals_once() {
     assert!(a.screens.settings.login.is_none());
     assert_eq!(
         a.cx.said.as_deref(),
-        Some("Login unlock is on. Your login password opens ewe Safe on this computer.")
+        Some("Login unlock is on. Your login password opens Safe on this computer.")
     );
     // on now (the status refreshed): off goes straight to the daemon
     assert!(a.cx.unlock_methods().iter().any(|m| m == "login"));
@@ -649,11 +649,11 @@ fn import_says_the_daemons_failures_in_its_words() {
         |e: &str, m: &str| safe_window::back::Reply(json!({"ok": false, "error": e, "message": m}));
     assert_eq!(
         import::explain(&r("bad-request", "There is no verb \"import\"."), "1pux"),
-        "This version of ewe Safe’s service can’t import yet. Update ewe Safe and try again."
+        "This version of Safe’s service can’t import yet. Update Safe and try again."
     );
     assert_eq!(
         import::explain(&r("source-error", "not a zip"), "1pux"),
-        "ewe Safe can’t read that file: not a zip"
+        "Safe can’t read that file: not a zip"
     );
     assert_eq!(
         import::explain(&r("source-error", "op isn't installed."), "op"),

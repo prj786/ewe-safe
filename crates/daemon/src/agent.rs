@@ -1247,7 +1247,7 @@ fn ask(paths: &Paths, peer: &Peer, key: &str, dest: &Dest, once: bool) -> bool {
         let mut c = prompt(
             notify.as_os_str(),
             &[
-                "--app-name=ewe Safe",
+                "--app-name=Safe",
                 "--icon=ewe-safe",
                 "--urgency=critical",
                 &expire,

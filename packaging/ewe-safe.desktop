@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=ewe Safe
+Name=Safe
 GenericName=Passwords, passkeys and SSH keys
 Comment=Your passwords in one file that only you can open
 Exec=ewe-safe-app

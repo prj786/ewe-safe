@@ -129,7 +129,7 @@ pub fn pump(socket: Option<&Path>, mut send: impl FnMut(Event) -> bool, alive: i
                 }
                 let gone = serde_json::json!({
                     "error": "daemon-unavailable",
-                    "message": "ewe Safe’s service stopped. Trying again…",
+                    "message": "Safe’s service stopped. Trying again…",
                 });
                 if !say(DaemonState::down(&gone), &mut send) {
                     return;

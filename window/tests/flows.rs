@@ -465,7 +465,8 @@ fn the_daemon_going_away_is_shown_and_coming_back_refreshes() {
     let tap = Tap::unlocked();
     let mut run = Runner::new();
     let mut a = started(&tap, &mut run);
-    let gone = json!({"error": "daemon-unavailable", "message": "ewe Safe’s service stopped. Trying again…"});
+    let gone =
+        json!({"error": "daemon-unavailable", "message": "Safe’s service stopped. Trying again…"});
     let _ = a.update(Message::Event(Event::Daemon(DaemonState::down(&gone))));
     assert!(!a.cx.daemon.available);
     assert_eq!(

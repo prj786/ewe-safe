@@ -56,7 +56,7 @@ fn fields_of(svc: &str, needs: &[String], server: bool) -> Vec<Field> {
             label: "Organization",
             optional: true,
             placeholder: "my-company",
-            help: "The name in dev.azure.com/my-company. ewe Safe then opens the right page.",
+            help: "The name in dev.azure.com/my-company. Safe then opens the right page.",
         }],
         _ => needs
             .iter()
@@ -358,7 +358,7 @@ fn connect(c: &mut State, cx: &mut Cx, after: After, alias: Option<String>, repl
         org: Some(c.org.trim().to_string()),
         replace,
         sign: None,
-        // a server: ewe Safe opens the terminal (ssh-copy-id); else the page
+        // a server: Safe opens the terminal (ssh-copy-id); else the page
         // opens when the person presses Open
         no_open: Some(!server),
     };
@@ -496,7 +496,7 @@ pub fn update(c: &mut State, cx: &mut Cx, msg: Msg) -> (Task<Message>, bool) {
                     c.conflict = Some(Conflict { alias: a, yours, title });
                     c.second = format!("{}-2", c.svc);
                 } else {
-                    c.err = r.message().unwrap_or("ewe Safe couldn’t do that.").to_string();
+                    c.err = r.message().unwrap_or("Safe couldn’t do that.").to_string();
                 }
                 return none;
             }
@@ -949,9 +949,9 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                 Choice::plain(
                     "A new key (recommended)",
                     if rsa {
-                        format!("{name} takes only RSA keys, so ewe Safe makes an RSA key.")
+                        format!("{name} takes only RSA keys, so Safe makes an RSA key.")
                     } else {
-                        format!("One key just for {name}. ewe Safe makes it and keeps it.")
+                        format!("One key just for {name}. Safe makes it and keeps it.")
                     },
                 )
                 .selected(c.way == "new")
@@ -969,11 +969,11 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                 Choice::plain(
                     "A key you have",
                     if !use_.is_empty() {
-                        "Use a key that is in ewe Safe already."
+                        "Use a key that is in Safe already."
                     } else if rsa {
-                        "You have no RSA key in ewe Safe yet."
+                        "You have no RSA key in Safe yet."
                     } else {
-                        "You have no SSH key in ewe Safe yet."
+                        "You have no SSH key in Safe yet."
                     },
                 )
                 .selected(c.way == "mine")
@@ -1057,7 +1057,7 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                 .collect();
             if server {
                 body.push(kit::secondary(
-                    "ewe Safe opens a terminal that puts your public key on the server. You need your password for the server once.",
+                    "Safe opens a terminal that puts your public key on the server. You need your password for the server once.",
                 ));
                 let locked = c.done.is_some();
                 let tf = |ph: &'a str, label: &'a str, v: &'a str, k: &'static str| -> Element<'a, Message> {
@@ -1218,7 +1218,7 @@ pub fn view<'a>(c: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                 Some(t) => {
                     body.push(
                         row![
-                            crate::parts::kit::md("ewe Safe connects to ").class(TextClass::Secondary),
+                            crate::parts::kit::md("Safe connects to ").class(TextClass::Secondary),
                             crate::parts::kit::md(t.clone()).font(ewe::font::MONO).class(TextClass::Secondary),
                             crate::parts::kit::md(" the way ssh does, to see that the key works.")
                                 .class(TextClass::Secondary)
@@ -1310,7 +1310,7 @@ fn key_block<'a>(c: &'a State, item: Option<&'a Item>, pubkey: String) -> Elemen
                 .on_press(m(Msg::Copy))
                 .into(),
         ),
-        kit::caption("This part is safe to share. The private key stays in ewe Safe.")
+        kit::caption("This part is safe to share. The private key stays in Safe.")
     ]
     .spacing(s_.space_s)
     .into()
@@ -1385,7 +1385,7 @@ fn problems<'a>(c: &'a State, body: &mut Vec<Element<'a, Message>>) {
             format!("{} already uses another key", k.alias)
         };
         let desc = if k.yours {
-            "It is in your own lines in ~/.ssh/config, and ewe Safe doesn’t change them. Give this connection its own name:"
+            "It is in your own lines in ~/.ssh/config, and Safe doesn’t change them. Give this connection its own name:"
         } else {
             "Use this key for it instead. Or, for a second account, give this one its own name:"
         };

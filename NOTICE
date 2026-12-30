@@ -5,3 +5,7 @@ crates/core/data/eff_large_wordlist.txt
   Foundation (https://www.eff.org/dice), licensed under the Creative Commons
   Attribution 3.0 United States licence (CC BY 3.0 US). Unmodified.
   sha256 addd35536511597a02fa0a9ff1e5284677b8883b83e986e43f15a3db996b903e
+
+packaging/ewe-safe.svg
+  The app icon, from the Papirus icon theme
+  (https://github.com/PapirusDevelopmentTeam/papirus-icon-theme), GPL-3.0.

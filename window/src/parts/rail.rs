@@ -1,7 +1,7 @@
 //! The rail (Sidenav.svelte, the Side navigation card) of the window's
 //! frame: what the list shows — every item, logins, notes, cards,
 //! addresses, a tag, a folder — the SSH page, then Trash, Settings and the
-//! sync state in ewe Sync's words at the foot. Counts come from the item
+//! sync state in Sync's words at the foot. Counts come from the item
 //! summaries. `Mode::Full` (unlocked), `Locked` (the sections are there but
 //! closed, so unlocking changes nothing around the pane), `Bare` (setup,
 //! loading, the service down: only the name). At 900px or less it keeps
@@ -231,7 +231,7 @@ pub fn view(cx: &Cx, mode: Mode, icons: bool, height: f32) -> Element<'_, Messag
         container(
             row![
                 kit::tile("vault", s.icon_xl),
-                kit::ty(Type::H4, "ewe Safe")
+                kit::ty(Type::H4, "Safe")
                     .class(TextClass::Primary)
                     .wrapping(ewe::iced::widget::text::Wrapping::None)
             ]
@@ -399,7 +399,7 @@ pub fn view(cx: &Cx, mode: Mode, icons: bool, height: f32) -> Element<'_, Messag
         foot_h += s.space_xxs + s.space_xs + s.line_xs;
         foot = foot.push(
             container(
-                xs(format!("ewe Safe {version}"))
+                xs(format!("Safe {version}"))
                     .font(ewe::font::MONO)
                     .class(TextClass::Muted),
             )

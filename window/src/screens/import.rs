@@ -3,7 +3,7 @@
 //! straight from the app through `op`. Check first (a dry run with the
 //! report: counts, duplicates, what is skipped and why), then import in one
 //! save. The export file holds every password in plain text, so the end
-//! says to delete it; after an import, Super+P can be switched to ewe Safe.
+//! says to delete it; after an import, Super+P can be switched to Safe.
 //!
 //! No secret passes through this screen: the daemon reads the file itself
 //! (the window sends its path) or asks `op` (whose own approval prompt is
@@ -63,7 +63,7 @@ pub struct State {
     /// The import's reply (counts, the hint: never a value).
     pub done: Option<Value>,
     pub error: String,
-    /// Super+P's provider when it isn't ewe Safe (after an import).
+    /// Super+P's provider when it isn't Safe (after an import).
     pub super_p: Option<String>,
     /// "" | "busy" | "done" | an error sentence.
     pub super_p_state: String,
@@ -162,13 +162,13 @@ fn reset(st: &mut State) {
 pub fn explain(r: &Reply, format: &str) -> String {
     let msg = r.message().unwrap_or("");
     if r.error() == "bad-request" && msg.to_lowercase().contains("no verb") {
-        return "This version of ewe Safe’s service can’t import yet. Update ewe Safe and try again.".into();
+        return "This version of Safe’s service can’t import yet. Update Safe and try again.".into();
     }
     if r.error() == "source-error" {
         return if format == "op" {
             format!("The 1Password app didn’t answer: {msg}")
         } else {
-            format!("ewe Safe can’t read that file: {msg}")
+            format!("Safe can’t read that file: {msg}")
         };
     }
     r.message().unwrap_or("The import didn’t work.").to_string()
@@ -428,12 +428,12 @@ fn done_view<'a>(st: &'a State, d: &'a Value) -> Vec<Element<'a, Message>> {
         Some(_) if st.super_p_state == "done" => parts.push(kit::alert(
             Tone::Success,
             "circle-check",
-            "Super+P now fills from ewe Safe",
+            "Super+P now fills from Safe",
             vec![],
             vec![],
         )),
         Some(p) => {
-            let mut lines = vec![kit::alert_desc("Fill logins into any window from ewe Safe instead.")];
+            let mut lines = vec![kit::alert_desc("Fill logins into any window from Safe instead.")];
             if !st.super_p_state.is_empty() && st.super_p_state != "busy" {
                 lines.push(kit::alert_desc(st.super_p_state.clone()));
             }
@@ -443,7 +443,7 @@ fn done_view<'a>(st: &'a State, d: &'a Value) -> Vec<Element<'a, Message>> {
                 format!("Super+P still uses {}", provider_name(p)),
                 lines,
                 vec![
-                    button("Use ewe Safe for Super+P")
+                    button("Use Safe for Super+P")
                         .size(ControlSize::Sm)
                         .on_press_maybe((st.super_p_state != "busy").then(|| m(Msg::UseSafe)))
                         .into(),
@@ -566,7 +566,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             ));
         }
         parts.push(kit::caption(
-            "1Password’s export leaves passkeys out. Sign in to each site once with the password, then add a ewe Safe passkey there.",
+            "1Password’s export leaves passkeys out. Sign in to each site once with the password, then add a Safe passkey there.",
         ));
         parts.push(labelled(
             "Put them in a folder",
@@ -576,7 +576,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                 .into(),
         ));
         parts.push(
-            checkbox("Skip logins ewe Safe already has", st.skip_duplicates)
+            checkbox("Skip logins Safe already has", st.skip_duplicates)
                 .description("Same website and username as an item in your safe.")
                 .on_toggle(|on| m(Msg::Skip(on)))
                 .into(),
@@ -617,7 +617,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
         parts.push(kit::actions(acts, false, true));
         if st.format == "op" && busy.starts_with("import") {
             parts.push(kit::caption(
-                "If 1Password asks, approve ewe Safe there. Reading many items takes a while.",
+                "If 1Password asks, approve Safe there. Reading many items takes a while.",
             ));
         }
     }

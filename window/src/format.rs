@@ -1,5 +1,5 @@
 //! Words and numbers the screens show (format.js, cards.js, ssh.js): place
-//! names, times, the sync states in ewe Sync's words, a card's groups and
+//! names, times, the sync states in Sync's words, a card's groups and
 //! expiry, an SSH key's facts. Plain and short; nothing here keeps a value.
 //! Times are read in the clock's own zone (the page's `Date` was local).
 
@@ -149,7 +149,7 @@ pub fn ago(iso: &str, now: &Zoned) -> String {
 
 // ── sync ────────────────────────────────────────────────────────────────
 
-/// A sync state in ewe Sync's own words: the word, a tone and a glyph.
+/// A sync state in Sync's own words: the word, a tone and a glyph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SyncState {
     pub key: &'static str,
@@ -208,7 +208,7 @@ pub fn sync_line(sync: &Value, now: &Zoned) -> Option<(SyncState, String)> {
 }
 
 /// Settings' sync row: the word and one sentence (`action`: "ewe-sync"
-/// when an Open ewe Sync button belongs beside it); `server` is the
+/// when an Open Sync button belongs beside it); `server` is the
 /// account's host.
 pub fn sync_detail(
     sync: &Value,
@@ -241,17 +241,17 @@ pub fn sync_detail(
     .join(" · ");
     let w = s(sync, "warning");
     if w == "rollback" {
-        return Some((st, "Your server gave an older copy. ewe Safe kept your newer passwords and uploaded them again. If this happens again, check your server’s backups.".into(), None));
+        return Some((st, "Your server gave an older copy. Safe kept your newer passwords and uploaded them again. If this happens again, check your server’s backups.".into(), None));
     }
     if w == "single-writer" {
-        return Some((st, "This server can’t stop two saves at once. Use ewe Safe on one computer at a time with it, or move the safe to your ewe account.".into(), None));
+        return Some((st, "This server can’t stop two saves at once. Use Safe on one computer at a time with it, or move the safe to your ewe account.".into(), None));
     }
     let (desc, action) = match st.key {
         "in-sync" if !last.is_empty() => (saved, None),
         "in-sync" => (format!("Saved to {}.", place_name(place_kind)), None),
-        "pending" => ("Your changes are saved on this computer. ewe Safe uploads them as soon as your server answers.".into(), None),
+        "pending" => ("Your changes are saved on this computer. Safe uploads them as soon as your server answers.".into(), None),
         "offline" => (format!("{host} can’t be reached. You can still read and change your safe; changes upload later."), None),
-        "error" => ("ewe Safe can’t reach your server. Your passwords are still here. Check your account in ewe Sync.".into(), Some("ewe-sync")),
+        "error" => ("Safe can’t reach your server. Your passwords are still here. Check your account in Sync.".into(), Some("ewe-sync")),
         "local" => ("Nothing is uploaded. Back up the file yourself.".into(), None),
         _ => (String::new(), None),
     };

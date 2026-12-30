@@ -237,8 +237,8 @@ fn none(kind: Option<Kind>) -> Option<(&'static str, &'static str, &'static str)
             "A note keeps a secret that isn’t a login: a Wi-Fi password, recovery codes.",
             "New note",
         ),
-        Kind::Card => ("No cards yet", "ewe Web fills a card’s number and expiry for you.", "New card"),
-        Kind::Address => ("No addresses yet", "ewe Web fills your name and address into forms.", "New address"),
+        Kind::Card => ("No cards yet", "Web fills a card’s number and expiry for you.", "New card"),
+        Kind::Address => ("No addresses yet", "Web fills your name and address into forms.", "New address"),
         _ => return None,
     })
 }
@@ -566,7 +566,7 @@ fn header<'a>(st: &'a State, cx: &'a Cx, shown_n: usize, base_n: usize, empty_ad
     ]
     .width(Length::Fill);
 
-    let mut search = search_field("Search ewe Safe", &cx.ui.query)
+    let mut search = search_field("Search Safe", &cx.ui.query)
         .id(search_id())
         .on_input(|q| m(Msg::Query(q)))
         .on_clear(m(Msg::ClearQuery))
@@ -598,7 +598,7 @@ fn header<'a>(st: &'a State, cx: &'a Cx, shown_n: usize, base_n: usize, empty_ad
         })
         .on_press_maybe((!disabled).then(|| m(Msg::NewPressed)));
     let new = container(new).id(new_id());
-    let lock = icon_button("lock", "Lock ewe Safe")
+    let lock = icon_button("lock", "Lock Safe")
         .variant(ewe::theme::IconVariant::Ghost)
         .on_press(Message::Lock);
     let _ = st;
@@ -646,7 +646,7 @@ fn banner(cx: &Cx) -> Element<'_, Message> {
     let s = ewe::theme::tokens().size;
     let reasons = cx.reasons().join(" ");
     let first = if reasons.is_empty() {
-        "This file holds something ewe Safe can’t save back.".to_string()
+        "This file holds something Safe can’t save back.".to_string()
     } else {
         reasons
     };

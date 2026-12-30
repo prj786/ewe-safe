@@ -11,10 +11,10 @@ pkgname=ewe-safe
 # -alpha/-beta, an Arch pkgver may not hold a hyphen; 0.1.0alpha sorts below
 # 0.1.0 under vercmp). The archive is addressed by the TAG, so the source URL
 # and the directory follow _tag, never pkgver.
-_tag=v0.7.1-beta
-pkgver=0.7.1beta
+_tag=v0.8.0-beta
+pkgver=0.8.0beta
 pkgrel=1
-pkgdesc="ewe Safe — the password manager: one KeePass file in a place you choose, filled with Super+P"
+pkgdesc="Safe — the password manager: one KeePass file in a place you choose, filled with Super+P"
 arch=('x86_64' 'aarch64')
 url="https://github.com/prj786/ewe-safe"
 license=('MIT')
@@ -28,8 +28,8 @@ depends=(
 optdepends=(
   'ewe: the desktop — ewe-conf ([safe] settings), ewe-cloud (your Nextcloud), the Super+P picker (plugin ewe.passwords)'
   '1password-cli: import straight from the 1Password app (op)'
-  'openssh: use the SSH keys in ewe Safe with ssh and git (ewe-safe ssh enable), sign Git commits with them'
-  'git: sign Git commits with a key in ewe Safe (ewe-safe ssh sign-commits)'
+  'openssh: use the SSH keys in Safe with ssh and git (ewe-safe ssh enable), sign Git commits with them'
+  'git: sign Git commits with a key in Safe (ewe-safe ssh sign-commits)'
   'kitty: the unlock prompt when the window is not installed'
 )
 # git: libewe (the window's toolkit) is a git dependency, pinned by rev in

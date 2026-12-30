@@ -211,9 +211,9 @@ pub fn gate_of(st: &Value, hosts: &Value) -> Option<Gate> {
 /// The approval row's sentence (the page's "Ask before a key is used").
 pub fn confirm_row(confirm: &str) -> &'static str {
     match confirm {
-        "never" => "Any app can use your keys without a question while ewe Safe is open.",
-        "once" => "ewe Safe asks one time after you turn on this computer.",
-        _ => "ewe Safe asks you, and names the app.",
+        "never" => "Any app can use your keys without a question while Safe is open.",
+        "once" => "Safe asks one time after you turn on this computer.",
+        _ => "Safe asks you, and names the app.",
     }
 }
 
@@ -221,11 +221,11 @@ pub fn confirm_row(confirm: &str) -> &'static str {
 pub fn confirm_caption(choice: &str) -> &'static str {
     match choice {
         "once" => {
-            "ewe Safe asks one time after you turn on this computer. If you typed your password, it doesn’t ask at all. From an SSH session it never asks on this screen."
+            "Safe asks one time after you turn on this computer. If you typed your password, it doesn’t ask at all. From an SSH session it never asks on this screen."
         }
-        "first-use" => "ewe Safe asks the first time each app uses a key, and names the app.",
-        "every-time" => "ewe Safe asks every time a key is used.",
-        _ => "ewe Safe never asks. Any app can use your keys while ewe Safe is open.",
+        "first-use" => "Safe asks the first time each app uses a key, and names the app.",
+        "every-time" => "Safe asks every time a key is used.",
+        _ => "Safe never asks. Any app can use your keys while Safe is open.",
     }
 }
 

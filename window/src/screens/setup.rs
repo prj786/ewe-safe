@@ -351,7 +351,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
         Msg::Print => emergency::print(cx, emergency::facts(cx, &st.cloud), |ok| m(Msg::Printed(ok))),
         Msg::Printed(ok) => {
             if !ok {
-                cx.say("ewe Safe couldn’t open the print dialog.", "circle-alert", None);
+                cx.say("Safe couldn’t open the print dialog.", "circle-alert", None);
             }
             Task::none()
         }
@@ -495,7 +495,7 @@ fn welcome<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     let mut parts: Vec<Element<'a, Message>> = vec![
         kit::tile("vault", s.icon_4xl),
         kit::head(
-            h(Type::H1, "ewe Safe"),
+            h(Type::H1, "Safe"),
             Some(line(Type::BodyLg, "Your passwords in one file that only you can open.")),
         ),
     ];
@@ -605,7 +605,7 @@ fn place<'a>(st: &'a State) -> Element<'a, Message> {
             if signed {
                 format!("Your Nextcloud, {host}. Your other computers get it too.")
             } else {
-                "Sign in to your Nextcloud in ewe Sync first.".into()
+                "Sign in to your Nextcloud in Sync first.".into()
             },
             !signed,
             signed.then_some(("Recommended", Tone::Accent)),
@@ -658,14 +658,14 @@ fn place<'a>(st: &'a State) -> Element<'a, Message> {
         stack = stack.push(place_choice(
             st,
             "dropbox",
-            "Needs your own Dropbox app key. You add it in ewe Sync.".into(),
+            "Needs your own Dropbox app key. You add it in Sync.".into(),
             true,
             Some(("Coming soon", Tone::Neutral)),
         ));
         stack = stack.push(place_choice(
             st,
             "gdrive",
-            "Needs your own Google client file. You add it in ewe Sync.".into(),
+            "Needs your own Google client file. You add it in Sync.".into(),
             true,
             Some(("Coming soon", Tone::Neutral)),
         ));
@@ -673,7 +673,7 @@ fn place<'a>(st: &'a State) -> Element<'a, Message> {
     let mut parts: Vec<Element<'a, Message>> = vec![
         steps(Step::Place),
         kit::head(
-            h(Type::H2, "Where should ewe Safe keep the file?"),
+            h(Type::H2, "Where should Safe keep the file?"),
             Some(line(
                 Type::Body,
                 "The file is encrypted on this computer first. Wherever it lives, only your master password opens it.",
@@ -684,7 +684,7 @@ fn place<'a>(st: &'a State) -> Element<'a, Message> {
     if !signed {
         parts.push(kit::actions(
             vec![
-                button("Open ewe Sync")
+                button("Open Sync")
                     .icon("user")
                     .size(ControlSize::Sm)
                     .on_press(m(Msg::OpenEweSync))
@@ -769,7 +769,7 @@ fn password<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             vec![],
         ),
         kit::caption(
-            "Later, Settings can let your login password unlock ewe Safe on this computer. The master password always works.",
+            "Later, Settings can let your login password unlock Safe on this computer. The master password always works.",
         ),
     ];
     if !st.error.is_empty() {

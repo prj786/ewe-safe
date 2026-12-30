@@ -9,7 +9,7 @@ use std::sync::atomic::Ordering;
 
 fn main() {
     safe_window::trace::mark("main");
-    // The software renderer unless the environment chose one: ewe Files
+    // The software renderer unless the environment chose one: Files
     // measured wgpu at ~250 ms of start-up and ~150 MB of PSS for a window of
     // text and small pictures that tiny-skia draws the same.
     if std::env::var_os("ICED_BACKEND").is_none() {

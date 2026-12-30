@@ -1,5 +1,5 @@
 //! Ssh.svelte (docs/GATE.md S28) — the SSH page, in the settings-page
-//! grammar: one scroll with the gate (is ewe Safe the agent every ssh asks?
+//! grammar: one scroll with the gate (is Safe the agent every ssh asks?
 //! on, off, what still goes elsewhere), Connect (the services), your keys,
 //! the hosts ssh knows, your ewe computers, and where all this lives — and
 //! its sheets: SshConnect ([`connect`], also from an SSH key's Connect…),
@@ -277,7 +277,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             cx.take(&r);
             if r.ok() {
                 if turn_on {
-                    cx.say("ewe Safe is your SSH agent now.", "circle-check", None);
+                    cx.say("Safe is your SSH agent now.", "circle-check", None);
                 }
                 load(st, cx, false)
             } else {
@@ -314,7 +314,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             }
             cx.take(&r);
             if r.ok() {
-                cx.say("ewe Safe’s SSH agent is off.", "circle-check", None);
+                cx.say("Safe’s SSH agent is off.", "circle-check", None);
                 load(st, cx, false)
             } else {
                 cx.say(r.message().unwrap_or("Couldn’t turn it off."), "circle-alert", None);
@@ -814,7 +814,7 @@ pub fn layers<'a>(st: &'a State, cx: &'a Cx) -> Layers<'a> {
     if let Some(alias) = &st.removing {
         l.dialog = Some(
             ewe::widget::dialog(format!("Remove {alias}?"))
-                .description("ssh forgets this name on all your computers. The key stays in ewe Safe.")
+                .description("ssh forgets this name on all your computers. The key stays in Safe.")
                 .icon("trash-2")
                 .danger()
                 .secondary_action("Keep it", m(Msg::CloseDialog))
@@ -823,8 +823,8 @@ pub fn layers<'a>(st: &'a State, cx: &'a Cx) -> Layers<'a> {
         );
     } else if st.turning_off {
         l.dialog = Some(
-            ewe::widget::dialog("Turn off ewe Safe’s SSH agent?")
-                .description("ssh and git stop asking ewe Safe, on all your computers. Your keys stay in ewe Safe.")
+            ewe::widget::dialog("Turn off Safe’s SSH agent?")
+                .description("ssh and git stop asking Safe, on all your computers. Your keys stay in Safe.")
                 .icon("terminal")
                 .danger()
                 .secondary_action("Keep it on", m(Msg::CloseDialog))
@@ -892,10 +892,10 @@ fn gate_part<'a>(st: &'a State, cx: &'a Cx, gate: Option<Gate>) -> Vec<Element<'
                 .center(sz.control_lg)
                 .class(ewe::theme::Container::Tile { accent: true }),
             column![
-                kit::txt("Make ewe Safe your SSH agent", sz.font_lg, sz.line_lg)
+                kit::txt("Make Safe your SSH agent", sz.font_lg, sz.line_lg)
                     .font(kit::sans(ewe::iced::font::Weight::Semibold))
                     .class(TextClass::Primary),
-                md("Then every ssh and git on this computer asks ewe Safe for keys. Your private keys never leave ewe Safe.")
+                md("Then every ssh and git on this computer asks Safe for keys. Your private keys never leave Safe.")
                     .class(TextClass::Secondary)
             ]
             .spacing(sz.space_xxs)
@@ -934,7 +934,7 @@ fn gate_part<'a>(st: &'a State, cx: &'a Cx, gate: Option<Gate>) -> Vec<Element<'
         parts.push(kit::alert(
             Tone::Danger,
             "circle-alert",
-            "ewe Safe can’t be your SSH agent yet",
+            "Safe can’t be your SSH agent yet",
             vec![kit::alert_desc(gate.problem.clone())],
             Vec::new(),
         ));
@@ -942,9 +942,9 @@ fn gate_part<'a>(st: &'a State, cx: &'a Cx, gate: Option<Gate>) -> Vec<Element<'
         let title = if !gate.on && !gate.hosts.is_empty() {
             format!("{} still answers ssh for {}", gate.agent, and_list(&gate.hosts))
         } else if !gate.on {
-            "ssh doesn’t ask ewe Safe yet".to_string()
+            "ssh doesn’t ask Safe yet".to_string()
         } else {
-            "Finish moving SSH to ewe Safe".to_string()
+            "Finish moving SSH to Safe".to_string()
         };
         let mut lines: Vec<(Option<&str>, String)> = Vec::new();
         if !gate.on && gate.hosts.is_empty() {
@@ -955,7 +955,7 @@ fn gate_part<'a>(st: &'a State, cx: &'a Cx, gate: Option<Gate>) -> Vec<Element<'
             lines.push((
                 None,
                 format!(
-                    "{} still {} {}. ewe Safe answers for {} now.",
+                    "{} still {} {}. Safe answers for {} now.",
                     and_list(&gate.hosts),
                     if one { "names" } else { "name" },
                     gate.agent,
@@ -968,7 +968,7 @@ fn gate_part<'a>(st: &'a State, cx: &'a Cx, gate: Option<Gate>) -> Vec<Element<'
             lines.push((
                 None,
                 format!(
-                    "{} {} only in {}. ewe Safe doesn’t have {} yet.",
+                    "{} {} only in {}. Safe doesn’t have {} yet.",
                     count(gate.missing as usize, "key", "keys"),
                     if one { "is" } else { "are" },
                     gate.agent,
@@ -980,14 +980,14 @@ fn gate_part<'a>(st: &'a State, cx: &'a Cx, gate: Option<Gate>) -> Vec<Element<'
             lines.push((
                 None,
                 format!(
-                    "{} in ~/.ssh {} not in ewe Safe yet.",
+                    "{} in ~/.ssh {} not in Safe yet.",
                     count(gate.files, "key file", "key files"),
                     if gate.files == 1 { "is" } else { "are" }
                 ),
             ));
         }
         let mut actions: Vec<Element<'a, Message>> = vec![
-            button("Move SSH to ewe Safe")
+            button("Move SSH to Safe")
                 .icon("arrow-right")
                 .primary()
                 .size(ControlSize::Sm)
@@ -1015,7 +1015,7 @@ fn gate_part<'a>(st: &'a State, cx: &'a Cx, gate: Option<Gate>) -> Vec<Element<'
         GateKind::Good => (
             Tone::Success,
             "shield-check",
-            "On. Every ssh and git on this computer asks ewe Safe for keys.",
+            "On. Every ssh and git on this computer asks Safe for keys.",
         ),
         GateKind::Problem => (
             Tone::Danger,
@@ -1063,7 +1063,7 @@ fn gate_part<'a>(st: &'a State, cx: &'a Cx, gate: Option<Gate>) -> Vec<Element<'
     parts.push(look::well(vec![agent, ask]));
     if gate.kind == GateKind::Good && !gate.own_lines.is_empty() {
         parts.push(kit::caption(format!(
-            "Your own lines in ~/.ssh/config name another agent for {}. ewe Safe never changes your lines, and answers for them anyway.",
+            "Your own lines in ~/.ssh/config name another agent for {}. Safe never changes your lines, and answers for them anyway.",
             and_list(&gate.own_lines)
         )));
     }
@@ -1288,7 +1288,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     body = body.push(section(
         "connect",
         "Connect",
-        "Pick a place. ewe Safe makes a key and shows you where to add it.",
+        "Pick a place. Safe makes a key and shows you where to add it.",
         Vec::new(),
     ));
     if cx.ssh.services.as_array().is_some_and(|a| !a.is_empty()) {
@@ -1323,7 +1323,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     body = body.push(section(
         "keys",
         "Keys",
-        "The private keys stay in ewe Safe. ssh asks ewe Safe each time it needs one.",
+        "The private keys stay in Safe. ssh asks Safe each time it needs one.",
         key_actions,
     ));
     let ks = keys(cx);
@@ -1331,7 +1331,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
         body = body.push(look::well(vec![look::empty(
             "key-round",
             "No SSH keys yet",
-            "Make one here, or connect to a place above and ewe Safe makes one for it.",
+            "Make one here, or connect to a place above and Safe makes one for it.",
             Some(
                 button("New key")
                     .icon("plus")
@@ -1452,7 +1452,7 @@ fn open_menu<'a>(st: &'a State, cx: &'a Cx) -> Option<(MenuAt, ewe::widget::menu
     let ro = cx.read_only();
     let mm = match of {
         MenuOf::Gate => menu().item(
-            menu_item("Turn off ewe Safe’s SSH agent…")
+            menu_item("Turn off Safe’s SSH agent…")
                 .icon("x")
                 .danger()
                 .on_press(m(Msg::TurnOffAsk)),
