@@ -2,7 +2,7 @@
 //! line and no empty rows. A login: username, password (hidden until
 //! asked), a live one-time code, its passkey, websites, apps for Super+P,
 //! tags, notes. An SSH key: its public key (Copy keeps it on the
-//! clipboard), fingerprint, type, passphrase, whether ewe Safe's agent
+//! clipboard), fingerprint, type, passphrase, whether Safe's agent
 //! offers it, the hosts that use it, when it was last used, and Connect….
 //! A card: number, security code and PIN hidden until asked, expiry, name on
 //! card. An address: each part to copy.
@@ -940,7 +940,7 @@ pub fn view<'a>(
                 .on_press(m(Msg::OpenUrl(url.clone())));
                 let open = icon_button(
                     "external-link",
-                    format!("Open {} in ewe Web", format::host_of(url)),
+                    format!("Open {} in Web", format::host_of(url)),
                 )
                 .variant(ewe::theme::IconVariant::Ghost)
                 .size(ControlSize::Sm)
@@ -1024,9 +1024,9 @@ pub fn view<'a>(
             let words = if !k.agent {
                 "Not offered: the key’s KeeAgent setting keeps it out of agents."
             } else if agent_on == Some(false) {
-                "ewe Safe’s SSH agent is off, so ssh doesn’t ask for this key."
+                "Safe’s SSH agent is off, so ssh doesn’t ask for this key."
             } else {
-                "ssh and git can use it through ewe Safe."
+                "ssh and git can use it through Safe."
             };
             let mut acts = Vec::new();
             if k.agent && agent_on == Some(false) && !trash {

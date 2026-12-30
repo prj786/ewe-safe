@@ -666,7 +666,7 @@ fn unlock_ask() -> Value {
                     "--class",
                     "ewe-safe-unlock",
                     "--title",
-                    "Unlock ewe Safe",
+                    "Unlock Safe",
                     "-e",
                     &me,
                     "unlock",

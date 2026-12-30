@@ -527,10 +527,10 @@ impl Safe {
     /// The window's title (Hyprland and the window switcher show it).
     pub fn title(&self) -> String {
         match &self.mode {
-            Mode::Main => "ewe Safe".into(),
-            Mode::Unlock => "Unlock ewe Safe".into(),
-            Mode::Confirm(_) => "Confirm it’s you — ewe Safe".into(),
-            Mode::Approve(_) => "Allow the SSH key? — ewe Safe".into(),
+            Mode::Main => "Safe".into(),
+            Mode::Unlock => "Unlock Safe".into(),
+            Mode::Confirm(_) => "Confirm it’s you — Safe".into(),
+            Mode::Approve(_) => "Allow the SSH key? — Safe".into(),
         }
     }
 
@@ -570,7 +570,7 @@ impl App for Window {
     /// and a panic's journal tag (`journalctl -t ewe-safe -p crit`). Not the
     /// binary's name: that is `ewe-safe-app`, the one every caller runs.
     const ID: &'static str = "ewe-safe";
-    const NAME: &'static str = "ewe Safe";
+    const NAME: &'static str = "Safe";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
     fn settings() -> AppSettings {
@@ -629,7 +629,7 @@ pub struct Prompt(pub Safe);
 impl App for Prompt {
     type Message = Message;
     const ID: &'static str = "ewe-safe-unlock";
-    const NAME: &'static str = "ewe Safe";
+    const NAME: &'static str = "Safe";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
     fn settings() -> AppSettings {

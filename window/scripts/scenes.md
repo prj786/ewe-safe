@@ -17,14 +17,14 @@ Generated: `window/scripts/mock-shots.sh --list` (272 scenes, 544 shots).
 
 | scene | size | what it shows |
 |---|---|---|
-| `loading` | 1040×680 | Before the first status answer: "Opening ewe Safe…", the frame with the bare rail |
-| `daemon-unavailable` | 1040×680 | ewe Safe's service doesn't answer: "ewe Safe isn’t running", Try again, Details (closed) |
+| `loading` | 1040×680 | Before the first status answer: "Opening Safe…", the frame with the bare rail |
+| `daemon-unavailable` | 1040×680 | Safe's service doesn't answer: "Safe isn’t running", Try again, Details (closed) |
 | `daemon-unavailable-details` | 1040×680 | The same with Details open: the service's message and hint |
 | `setup` | 1040×680 | Welcome: no safe yet, signed in to the ewe account — Create a new safe, Open a safe file… |
 | `setup-known` | 1040×680 | Welcome on a computer restored from the account: "Open your safe from your ewe account" (Open), Create a new safe, Open a safe file… |
 | `setup-known-local` | 1040×680 | Welcome when ewe.conf names a This-computer safe: the info alert "Your other computer keeps its safe on that computer only" |
 | `setup-place` | 1040×680 | Step 1 Place: Your ewe account (Recommended, chosen), This computer only, three Coming soon, More places… |
-| `setup-place-signedout` | 1040×680 | Place while not signed in: the account place disabled, This computer chosen, Open ewe Sync, Check again |
+| `setup-place-signedout` | 1040×680 | Place while not signed in: the account place disabled, This computer chosen, Open Sync, Check again |
 | `setup-place-more` | 1040×680 | Place with More places open (Dropbox, Google Drive, Coming soon), scrolled to its end |
 | `setup-password` | 1040×680 | Step 2 Master password, empty: Create safe disabled, the no-reset warning |
 | `setup-password-typed` | 1040×680 | Master password typed twice (dots): the Strength meter (Strong), the check in the second field, Create safe on |
@@ -38,7 +38,7 @@ Generated: `window/scripts/mock-shots.sh --list` (272 scenes, 544 shots).
 | `setup-open-file` | 1040×680 | Open a safe file… picked a .kdbx: its full path under "Open your safe" |
 | `setup-open-wrong` | 1040×680 | Open your safe with a wrong password: the error under the field |
 | `setup-open-busy` | 1040×680 | Open safe pressed, the daemon still working: "Opening…" |
-| `unlock` | 1040×680 | Locked: "ewe Safe is locked", the place, the master password field (focused), Unlock, the lock line; the rail's sections closed, "Locked" at its foot |
+| `unlock` | 1040×680 | Locked: "Safe is locked", the place, the master password field (focused), Unlock, the lock line; the rail's sections closed, "Locked" at its foot |
 | `unlock-typed` | 1040×680 | A password typed (dots) |
 | `unlock-shown` | 1040×680 | A password typed and shown (the eye) |
 | `unlock-wrong` | 1040×680 | A wrong password: the field in error, "Wrong password. Check Caps Lock and try again." |
@@ -48,9 +48,9 @@ Generated: `window/scripts/mock-shots.sh --list` (272 scenes, 544 shots).
 | `unlock-login-master` | 1040×680 | Login unlock on, switched to the master password: Use your login password instead |
 | `unlock-too-many` | 1040×680 | Five wrong login passwords: back to the master password with the daemon's sentence |
 | `unlock-key-changed` | 1040×680 | The master password was changed on another computer: the dialog asking for the new one (Later, Unlock) |
-| `unlock-lock-line` | 1040×680 | The lock line with every lock setting on: "ewe Safe locks when the screen locks, before sleep, after 15 min without use." |
-| `unlock-upgrade` | 1040×680 | An older file: "This file is KDBX 3.1. ewe Safe saves it as KDBX 4.1…" |
-| `prompt-unlock` | 560×200 | --unlock: "Unlock ewe Safe", the place, the focused field (placeholder Master password), Unlock, "Esc closes this…" |
+| `unlock-lock-line` | 1040×680 | The lock line with every lock setting on: "Safe locks when the screen locks, before sleep, after 15 min without use." |
+| `unlock-upgrade` | 1040×680 | An older file: "This file is KDBX 3.1. Safe saves it as KDBX 4.1…" |
+| `prompt-unlock` | 560×200 | --unlock: "Unlock Safe", the place, the focused field (placeholder Master password), Unlock, "Esc closes this…" |
 | `prompt-unlock-typed` | 560×200 | --unlock with a password typed (dots) |
 | `prompt-unlock-wrong` | 560×200 | --unlock, a wrong password: the field in error and the line under it |
 | `prompt-unlock-busy` | 560×200 | --unlock, Unlock pressed: "Unlocking…" |
@@ -59,9 +59,9 @@ Generated: `window/scripts/mock-shots.sh --list` (272 scenes, 544 shots).
 | `prompt-unlock-key-changed` | 560×200 | --unlock after the master password changed elsewhere: "The master password was changed", "Type the new one…" |
 | `prompt-unlock-offer` | 560×200 | --unlock on a computer that isn't set up while ewe.conf offers the account's safe: "Open your safe from your ewe account" |
 | `prompt-unlock-no-safe` | 560×200 | --unlock with no safe on this computer: "There’s no safe on this computer yet", Close |
-| `prompt-unlock-down` | 560×200 | --unlock while the service doesn't answer: "ewe Safe isn’t running", Close |
+| `prompt-unlock-down` | 560×200 | --unlock while the service doesn't answer: "Safe isn’t running", Close |
 | `prompt-unlock-local` | 560×200 | --unlock of a This-computer safe: "This computer only · passwords.kdbx" |
-| `prompt-confirm` | 560×200 | --confirm: the reason as the title ("Type your password to fill Visa •• 4242 on shop.com"), the field (placeholder "Your ewe Safe master password"), Confirm, "Esc cancels." |
+| `prompt-confirm` | 560×200 | --confirm: the reason as the title ("Type your password to fill Visa •• 4242 on shop.com"), the field (placeholder "Your Safe master password"), Confirm, "Esc cancels." |
 | `prompt-confirm-login` | 560×200 | --confirm with login unlock on: placeholder "Your login password" |
 | `prompt-confirm-typed` | 560×200 | --confirm with a password typed (dots) |
 | `prompt-confirm-wrong` | 560×200 | --confirm, a wrong password: the field in error and the line under it |
@@ -108,8 +108,8 @@ Generated: `window/scripts/mock-shots.sh --list` (272 scenes, 544 shots).
 | `item-card-revealed` | 1040×680 | The card number shown (grouped: 4242 4242 4242 4242) |
 | `item-card-expired` | 1040×680 | An expired card (Old Mastercard): the Expired badge on the expiry |
 | `item-address` | 1040×680 | An address (Home): every part to copy, the country by name |
-| `item-ssh-key` | 1040×680 | An SSH key (GitHub key) in SSH keys: public key, fingerprint, type, "ewe Safe’s SSH agent is off…" (Open SSH), used by github.com, last used 2 min ago, Connect… |
-| `item-ssh-key-agent` | 1040×680 | An SSH key with the agent on: "ssh and git can use it through ewe Safe." |
+| `item-ssh-key` | 1040×680 | An SSH key (GitHub key) in SSH keys: public key, fingerprint, type, "Safe’s SSH agent is off…" (Open SSH), used by github.com, last used 2 min ago, Connect… |
+| `item-ssh-key-agent` | 1040×680 | An SSH key with the agent on: "ssh and git can use it through Safe." |
 | `item-passkey-remove` | 1040×680 | Remove the passkey? — the danger dialog (Keep it, Remove passkey) |
 | `item-menu` | 1040×680 | The item's ⋯ menu: Move to Trash |
 | `item-trash` | 1040×680 | An item in Trash (Old forum): "· in Trash", Restore |
@@ -125,7 +125,7 @@ Generated: `window/scripts/mock-shots.sh --list` (272 scenes, 544 shots).
 | `edit-login-picker` | 1040×680 | Pick a window…: the open windows' classes (Super+P fills into them) |
 | `edit-new-note` | 1040×680 | New note |
 | `edit-new-card` | 1040×680 | New card: number and code shown while typed, expiry MM/YY, name, PIN, brand from the number, the encryption note |
-| `edit-new-card-typed` | 1040×680 | New card typed: the number in groups, the Visa badge, the check-digit warning ("… ewe Safe saves it anyway.") |
+| `edit-new-card-typed` | 1040×680 | New card typed: the number in groups, the Visa badge, the check-digit warning ("… Safe saves it anyway.") |
 | `edit-new-card-error` | 1040×680 | Save with a half expiry: "The expiry is a month and a year: MM/YY." |
 | `edit-card` | 1040×680 | Edit card (Visa •• 4242): number, code and PIN loaded hidden |
 | `edit-card-end` | 1040×680 | Edit card scrolled to its end: brand, tags, notes, the encryption note, Cancel / Save |
@@ -144,13 +144,13 @@ Generated: `window/scripts/mock-shots.sh --list` (272 scenes, 544 shots).
 | `ssh-key-new-passphrase` | 1040×680 | A key file with a passphrase: the daemon's sentence and the Passphrase field |
 | `ssh-key-new-error` | 1040×680 | Make the key with no title: "A title is needed." |
 | `ssh-key-new-busy` | 1040×680 | Make the key pressed: "Making…" |
-| `ssh` | 1040×680 | SSH, the agent off: "Make ewe Safe your SSH agent" with Ask before a key is used (Once per start), Turn on; Connect's places below |
+| `ssh` | 1040×680 | SSH, the agent off: "Make Safe your SSH agent" with Ask before a key is used (Once per start), Turn on; Connect's places below |
 | `ssh-keys` | 1040×680 | SSH scrolled to Keys: three keys (type, fingerprint, last used, used by), Copy, Connect…, ⋯ |
 | `ssh-hosts` | 1040×680 | SSH scrolled to Hosts: ewe.conf's hosts and two of your own (yours), their keys, Open, Check, ⋯ |
 | `ssh-end` | 1040×680 | SSH scrolled to its end: Your ewe computers (online, offline, not paired), where this lives |
 | `ssh-approval-first-use` | 1040×680 | The agent's card with Once per app chosen: its own sentence |
-| `ssh-gate-old` | 1040×680 | The agent on but ssh still asks 1Password: "1Password still answers ssh for work and work-proxy", Move SSH to ewe Safe, Import from 1Password |
-| `ssh-gate-1password` | 1040×680 | The gate on but not finished: "Finish moving SSH to ewe Safe", what is left, the agent's row (warning) |
+| `ssh-gate-old` | 1040×680 | The agent on but ssh still asks 1Password: "1Password still answers ssh for work and work-proxy", Move SSH to Safe, Import from 1Password |
+| `ssh-gate-1password` | 1040×680 | The gate on but not finished: "Finish moving SSH to Safe", what is left, the agent's row (warning) |
 | `ssh-gate-good` | 1040×680 | All good: the agent's row (success), Ask before a key is used, the note about your own lines (nas); Connect shows Connected |
 | `ssh-gate-problem` | 1040×680 | The gate can't go on: the danger alert with the daemon's sentence (a symlinked ~/.ssh/ewe-safe) |
 | `ssh-confirm-never` | 1040×680 | Ask before a key is used = Never: its warning sentence |
@@ -161,8 +161,8 @@ Generated: `window/scripts/mock-shots.sh --list` (272 scenes, 544 shots).
 | `ssh-signing` | 1040×680 | Git signs commits with the GitHub key: the Signs commits badge |
 | `ssh-key-menu` | 1040×680 | A key's ⋯ menu: Sign Git commits with this key, Show the item |
 | `ssh-host-menu` | 1040×680 | A host's ⋯ menu: Edit, Remove… |
-| `ssh-gate-menu` | 1040×680 | The agent's ⋯ menu: Turn off ewe Safe’s SSH agent… |
-| `ssh-turn-off` | 1040×680 | Turn off ewe Safe’s SSH agent? — the danger dialog |
+| `ssh-gate-menu` | 1040×680 | The agent's ⋯ menu: Turn off Safe’s SSH agent… |
+| `ssh-turn-off` | 1040×680 | Turn off Safe’s SSH agent? — the danger dialog |
 | `ssh-host-remove` | 1040×680 | Remove github.com? — the danger dialog |
 | `ssh-host-check-ok` | 1040×680 | Check on github.com: "Connected to GitHub as sam." |
 | `ssh-host-check-fail` | 1040×680 | Check fails: "GitHub doesn't know this key yet…" |
@@ -176,12 +176,12 @@ Generated: `window/scripts/mock-shots.sh --list` (272 scenes, 544 shots).
 | `ssh-host-edit` | 1040×680 | Edit dev-vm: the name kept, its address, user and key (Work laptop) |
 | `ssh-key-new-sheet` | 1040×680 | New key, the sheet from the SSH page |
 | `ssh-key-file-sheet` | 1040×680 | Add a key file, the sheet from the SSH page |
-| `ssh-takeover-checking` | 1040×680 | Move SSH to ewe Safe, the dry run still running: "ewe Safe is looking at your SSH setup…" |
+| `ssh-takeover-checking` | 1040×680 | Move SSH to Safe, the dry run still running: "Safe is looking at your SSH setup…" |
 | `ssh-takeover` | 1040×680 | The plan: what moves, a passphrase field for the key file that has one, the keys only 1Password has (Import from 1Password) |
-| `ssh-takeover-old` | 1040×680 | The plan when ssh still asks 1Password: "Every ssh on this computer asks ewe Safe first." |
-| `ssh-takeover-nothing` | 1040×680 | Nothing to move: "ewe Safe already answers ssh here.", Close |
+| `ssh-takeover-old` | 1040×680 | The plan when ssh still asks 1Password: "Every ssh on this computer asks Safe first." |
+| `ssh-takeover-nothing` | 1040×680 | Nothing to move: "Safe already answers ssh here.", Close |
 | `ssh-takeover-moving` | 1040×680 | Move pressed: "Moving…" |
-| `ssh-takeover-done` | 1040×680 | Moved: "ssh asks ewe Safe now", what happened, the keys still only in 1Password, the key files you can delete |
+| `ssh-takeover-done` | 1040×680 | Moved: "ssh asks Safe now", what happened, the keys still only in 1Password, the key files you can delete |
 | `ssh-takeover-error` | 1040×680 | The dry run failed: the danger alert, Try again |
 | `connect-pick` | 1040×680 | Connect: pick a place (Git, Cloud, Server) |
 | `connect-pick-key` | 1040×680 | Connect… from an SSH key: "Where do you want to use GitHub key?" |
@@ -191,7 +191,7 @@ Generated: `window/scripts/mock-shots.sh --list` (272 scenes, 544 shots).
 | `connect-github-step2` | 1040×680 | Step 2 Add it to GitHub: the public key with Copy, the steps, Open GitHub, Also sign my Git commits |
 | `connect-github-copied` | 1040×680 | Step 2 after Copy: "Copied" |
 | `connect-github-sign-email` | 1040×680 | Step 2, sign commits when git has no user.email: Your Git email under the box |
-| `connect-github-step3` | 1040×680 | Step 3 Check: "ewe Safe connects to github.com the way ssh does…", Check |
+| `connect-github-step3` | 1040×680 | Step 3 Check: "Safe connects to github.com the way ssh does…", Check |
 | `connect-github-checked` | 1040×680 | Step 3 checked: "Connected to GitHub as sam.", the git address to use |
 | `connect-github-check-fail` | 1040×680 | Step 3, the check failed: the warning, "Did you add the key…", What ssh said (open) |
 | `connect-azure` | 1040×680 | Connect to Azure DevOps: an RSA key only, the Organization field |
@@ -210,30 +210,30 @@ Generated: `window/scripts/mock-shots.sh --list` (272 scenes, 544 shots).
 | `import-checking` | 1040×680 | Check first pressed, the dry run still running: "Checking…" |
 | `import-report` | 1040×680 | The dry run's report: What will come in (142 logins, 9 notes, 18 codes, 3 attachments, 4 duplicates kept, 2 skipped), the skipped items, Back, Import 151 items |
 | `import-report-end` | 1040×680 | The report scrolled to its end |
-| `import-report-skip` | 1040×680 | The report with Skip logins ewe Safe already has: "Duplicates, skipped" |
+| `import-report-skip` | 1040×680 | The report with Skip logins Safe already has: "Duplicates, skipped" |
 | `import-importing` | 1040×680 | Import pressed: "Importing…" |
-| `import-done` | 1040×680 | Imported: "Imported 151 items", Delete the export file now (its path), "Super+P still uses 1Password" with Use ewe Safe for Super+P, Show my items |
-| `import-done-superp` | 1040×680 | After Use ewe Safe for Super+P: "Super+P now fills from ewe Safe" |
+| `import-done` | 1040×680 | Imported: "Imported 151 items", Delete the export file now (its path), "Super+P still uses 1Password" with Use Safe for Super+P, Show my items |
+| `import-done-superp` | 1040×680 | After Use Safe for Super+P: "Super+P now fills from Safe" |
 | `import-done-op` | 1040×680 | Imported straight from the 1Password app (no file to delete) |
-| `import-error` | 1040×680 | A file Safe can't read: "ewe Safe can’t read that file: …" (danger) |
+| `import-error` | 1040×680 | A file Safe can't read: "Safe can’t read that file: …" (danger) |
 | `import-error-op` | 1040×680 | The 1Password app didn't answer: op's own words |
-| `import-old` | 1040×680 | A daemon without the import verb: "This version of ewe Safe’s service can’t import yet…" |
-| `import-op-busy` | 1040×680 | Checking straight from 1Password: "If 1Password asks, approve ewe Safe there…" |
+| `import-old` | 1040×680 | A daemon without the import verb: "This version of Safe’s service can’t import yet…" |
+| `import-op-busy` | 1040×680 | Checking straight from 1Password: "If 1Password asks, approve Safe there…" |
 | `settings` | 1040×680 | Settings at the top: Place (Your ewe account, Up to date), Security (lock switches, Lock after, Clear copied passwords after, login unlock, Master password, Emergency Kit) |
 | `settings-cards` | 1040×680 | Settings scrolled to Cards and addresses |
 | `settings-keyring` | 1040×680 | Settings scrolled to Keyring: Kept by GNOME Keyring (Opens at sign-in), the app secrets (names and dates) |
 | `settings-end` | 1040×680 | Settings scrolled to its end: Import and export, About |
-| `settings-login-on` | 1040×680 | Login unlock on: the switch on and "Unlock ewe Safe when I sign in" under it |
+| `settings-login-on` | 1040×680 | Login unlock on: the switch on and "Unlock Safe when I sign in" under it |
 | `settings-sync-pending` | 1040×680 | Place: Waiting to upload |
 | `settings-sync-offline` | 1040×680 | Place: Offline ("cloud.example.org can’t be reached…") |
-| `settings-sync-error` | 1040×680 | Place: Couldn’t sync, Open ewe Sync |
+| `settings-sync-error` | 1040×680 | Place: Couldn’t sync, Open Sync |
 | `settings-sync-local` | 1040×680 | Place: This computer only, "Nothing is uploaded. Back up the file yourself." |
 | `settings-sync-rollback` | 1040×680 | Place: Needs attention (the server gave an older copy) |
 | `settings-sync-single-writer` | 1040×680 | Place: Needs attention (a server that can't stop two saves at once) |
 | `settings-keyring-broken` | 1040×680 | Keyring asking at every start: the warning with Fix the keyring password prompt, Asks at start |
 | `settings-keyring-locked` | 1040×680 | A locked second keyring: its row ("Locked · 2 passwords") |
 | `settings-keyring-none` | 1040×680 | No keyring runs: "No keyring runs now", "It starts when an app needs it." |
-| `settings-keyring-safe` | 1040×680 | ewe Safe keeps the apps' passwords: "Kept by ewe Safe" |
+| `settings-keyring-safe` | 1040×680 | Safe keeps the apps' passwords: "Kept by Safe" |
 | `settings-keyring-fixing` | 1040×680 | Fix the keyring pressed: "Fixing…" |
 | `settings-keyring-fixed` | 1040×680 | The keyring fixed: the toast "Fixed. 2 passwords moved into your login keyring…" |
 | `settings-password` | 1040×680 | Change the master password: the dialog, empty |

@@ -1,5 +1,5 @@
 //! Settings.svelte — **the setup slice**: where the safe lives and how it
-//! syncs (shown in ewe Sync's words, never a button: house rule 6), how it
+//! syncs (shown in Sync's words, never a button: house rule 6), how it
 //! locks and when it clears the clipboard (`[safe]` through `ewe-conf`, its
 //! only writer: `ewe-conf set safe.<key> <json>`, hooks on, as 0.5.3), login
 //! unlock, the master password, the Emergency Kit, cards and addresses
@@ -320,7 +320,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
             if r.ok() {
                 st.login = None;
                 cx.say(
-                    "Login unlock is on. Your login password opens ewe Safe on this computer.",
+                    "Login unlock is on. Your login password opens Safe on this computer.",
                     "circle-check",
                     Some(6000),
                 );
@@ -510,7 +510,7 @@ pub fn update(st: &mut State, cx: &mut Cx, msg: Msg) -> Task<Message> {
         Msg::Print => emergency::print(cx, emergency::facts(cx, &st.cloud), |ok| m(Msg::Printed(ok))),
         Msg::Printed(ok) => {
             if !ok {
-                cx.say("ewe Safe couldn’t open the print dialog.", "circle-alert", None);
+                cx.say("Safe couldn’t open the print dialog.", "circle-alert", None);
             }
             Task::none()
         }
@@ -677,7 +677,7 @@ pub fn layers<'a>(st: &'a State, cx: &'a Cx) -> Layers<'a> {
     if let Some(lg) = &st.login {
         let mut d = dialog("Unlock with my login password")
             .description(
-                "With this on, ewe Safe on this computer is as strong as your login password. Your copy in Nextcloud still needs your master password.",
+                "With this on, Safe on this computer is as strong as your login password. Your copy in Nextcloud still needs your master password.",
             )
             .icon("fingerprint-pattern")
             .push(secret_field(
@@ -692,7 +692,7 @@ pub fn layers<'a>(st: &'a State, cx: &'a Cx) -> Layers<'a> {
         if cx.locked() {
             d = d.push(secret_field(
                 &lg.master,
-                "Master password for ewe Safe",
+                "Master password for Safe",
                 true,
                 false,
                 None,
@@ -738,7 +738,7 @@ pub fn layers<'a>(st: &'a State, cx: &'a Cx) -> Layers<'a> {
         } else {
             (
                 "Nothing to turn into cards".to_string(),
-                "ewe Safe found no note an earlier 1Password import made from a card or an identity.".to_string(),
+                "Safe found no note an earlier 1Password import made from a card or an identity.".to_string(),
             )
         };
         let mut d = dialog(title).description(desc).icon("credit-card");
@@ -852,7 +852,7 @@ const LOCK_AFTER: [LockAfter; 6] = [
 
 const KEEPERS: [(&str, &str); 4] = [
     ("gnome-keyring", "GNOME Keyring"),
-    ("ewe-safe", "ewe Safe"),
+    ("ewe-safe", "Safe"),
     ("kwallet", "KWallet"),
     ("other", "another app"),
 ];
@@ -870,13 +870,13 @@ fn keyring<'a>(st: &'a State, cx: &'a Cx, kr: &'a Value) -> Vec<Element<'a, Mess
     } else if needs {
         "Your apps save into a second keyring with its own password."
     } else if owner == "ewe-safe" {
-        "ewe Safe keeps them, on this computer only."
+        "Safe keeps them, on this computer only."
     } else {
         "It opens with your login password when you sign in."
     };
     let mut parts: Vec<Element<'a, Message>> = vec![kit::section(
         "Keyring",
-        "Apps keep their passwords here, like ewe Sync’s account. They stay on this computer.",
+        "Apps keep their passwords here, like Sync’s account. They stay on this computer.",
         vec![],
         false,
         Some(section_id("keyring")),
@@ -968,7 +968,7 @@ fn keyring<'a>(st: &'a State, cx: &'a Cx, kr: &'a Value) -> Vec<Element<'a, Mess
         );
     }
     parts.push(list(rows));
-    parts.push(kit::caption("ewe Safe shows only names and dates here, never the passwords."));
+    parts.push(kit::caption("Safe shows only names and dates here, never the passwords."));
     parts
 }
 
@@ -1010,13 +1010,13 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             r = r.description(desc);
         }
         if action == Some("ewe-sync") {
-            r = r.trailing(small("Open ewe Sync").on_press(m(Msg::OpenEweSync)));
+            r = r.trailing(small("Open Sync").on_press(m(Msg::OpenEweSync)));
         }
         place_rows.push(r.into());
     }
     parts.push(list(place_rows));
     parts.push(kit::caption(
-        "ewe Safe saves and syncs by itself. ewe Sync shows the same state. Moving a safe to another place comes in a later version.",
+        "Safe saves and syncs by itself. Sync shows the same state. Moving a safe to another place comes in a later version.",
     ));
 
     // Security
@@ -1039,7 +1039,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             Some(|v| m(Msg::Set("lock_on_sleep", json!(v)))),
         ),
         list_row("Lock after")
-            .description("Time without using ewe Safe")
+            .description("Time without using Safe")
             .wrap(true)
             .trailing(
                 select(&LOCK_AFTER[..], Some(lock_after))
@@ -1067,15 +1067,15 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             .into(),
         switch_row(
             "Unlock with my login password",
-            "With this on, ewe Safe on this computer is as strong as your login password. Your copy in Nextcloud still needs your master password.",
+            "With this on, Safe on this computer is as strong as your login password. Your copy in Nextcloud still needs your master password.",
             login,
             (!login_busy).then_some(|v| m(Msg::LoginToggle(v))),
         ),
     ];
     if login {
         sec.push(switch_row(
-            "Unlock ewe Safe when I sign in",
-            "Open your safe as the computer starts, with no extra step. Off, ewe Safe waits for your login or master password.",
+            "Unlock Safe when I sign in",
+            "Open your safe as the computer starts, with no extra step. Off, Safe waits for your login or master password.",
             flag(cx, "unlock_at_login"),
             Some(|v| m(Msg::Set("unlock_at_login", json!(v)))),
         ));
@@ -1108,13 +1108,13 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     parts.push(list([
         switch_row(
             "Ask for my password before filling a card",
-            "ewe Web fills a card only after you type your password. Once is enough for 5 minutes.",
+            "Web fills a card only after you type your password. Once is enough for 5 minutes.",
             flag(cx, "confirm_cards"),
             Some(|v| m(Msg::Set("confirm_cards", json!(v)))),
         ),
         list_row("Cards from an earlier import")
             .description(
-                "1Password’s cards and identities that came in as notes. ewe Safe can turn them into cards and addresses.",
+                "1Password’s cards and identities that came in as notes. Safe can turn them into cards and addresses.",
             )
             .wrap(true)
             .trailing(small("Check…").on_press_maybe((!ro && !conv_busy).then(|| m(Msg::ConvCheck))))
@@ -1183,9 +1183,9 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     parts.push(kit::section("About", "", vec![], false, None));
     let v = cx.version();
     parts.push(list([list_row(if v.is_empty() {
-        "ewe Safe".to_string()
+        "Safe".to_string()
     } else {
-        format!("ewe Safe {v}")
+        format!("Safe {v}")
     })
     .description("Passwords, passkeys and SSH keys, in a standard KeePass file. Part of ewe.")
     .tile("vault")

@@ -64,7 +64,7 @@ pub struct Switches {
     /// `known=nextcloud`: a machine not set up whose ewe.conf names a place
     /// (the unlock prompt's offer).
     pub known: Option<String>,
-    /// `gate=good`: ewe Safe's SSH agent is on.
+    /// `gate=good`: Safe's SSH agent is on.
     pub agent: bool,
     /// The file becomes KDBX 4.1 at its next save (`upgrade_from`).
     pub upgrade: bool,

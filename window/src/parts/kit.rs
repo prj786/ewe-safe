@@ -2,7 +2,7 @@
 //! cards they sit on), one copy each, built from tokens only: text in the
 //! type scale, the frame and its toasts, the stage and its column, the app
 //! tile, letter tiles, the empty states, the two states before a safe
-//! (`ewe Safe isn’t running`, `Opening ewe Safe…`); a page in the pane
+//! (`Safe isn’t running`, `Opening Safe…`); a page in the pane
 //! (head, body, sections, stats), alerts, the choice card, the strength
 //! meter, error and helper lines. A look only one page draws stays with
 //! that page (`screens/ssh/look.rs`, `screens/edit/view.rs`).
@@ -300,14 +300,14 @@ pub fn daemon_down(cx: &Cx) -> Element<'_, Message> {
     };
     empty_stage(
         "power",
-        "ewe Safe isn’t running",
+        "Safe isn’t running",
         "Its background service doesn’t answer, so the window can’t open your safe. Your passwords are not affected.",
         vec![again.into()],
         details,
     )
 }
 
-/// Before the first `status` answer: a spinner and "Opening ewe Safe…".
+/// Before the first `status` answer: a spinner and "Opening Safe…".
 pub fn loading<'a>() -> Element<'a, Message> {
     let s = ewe::theme::tokens().size;
     centred(
@@ -316,7 +316,7 @@ pub fn loading<'a>() -> Element<'a, Message> {
                 .size(IconSize::Lg)
                 .tone(SpinnerTone::Neutral)
                 .into(),
-            xs("Opening ewe Safe…").class(TextClass::Muted).into(),
+            xs("Opening Safe…").class(TextClass::Muted).into(),
         ],
         true,
         s.space_md,

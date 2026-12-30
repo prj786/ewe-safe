@@ -1,4 +1,4 @@
-# ewe Safe
+# Safe
 
 ewe's own password manager. It's much simpler than 1Password: one safe, one
 master password, logins and notes, and a search box. The safe is one
@@ -164,3 +164,4 @@ Never enable quick-xml's `overlapped-lists` feature anywhere in the tree: it
 corrupts every password keepass-rs reads (SPIKE-0, F2). CI checks for it.
 
 MIT licensed. The EFF wordlist is CC BY 3.0 US; see [NOTICE](NOTICE).
+The app icon (`packaging/ewe-safe.svg`) is from Papirus (GPL-3.0).

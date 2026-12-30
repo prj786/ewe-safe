@@ -1,5 +1,5 @@
 //! SshHostEdit.svelte: a host in ewe.conf (`ssh-host-set`) — its name for
-//! ssh, the address, your user name there, the port, and which key from ewe
+//! ssh, the address, your user name there, the port, and which key from
 //! Safe it uses (or any key). It follows the account to every computer. The
 //! person's own lines in `~/.ssh/config` are never edited here. Nothing
 //! secret.
@@ -71,11 +71,11 @@ impl fmt::Display for KeyOpt {
     }
 }
 
-/// "Any key in ewe Safe", then every SSH key as "Title (Ed25519)".
+/// "Any key in Safe", then every SSH key as "Title (Ed25519)".
 pub fn key_options(cx: &Cx) -> Vec<KeyOpt> {
     let mut v = vec![KeyOpt {
         id: String::new(),
-        label: "Any key in ewe Safe".into(),
+        label: "Any key in Safe".into(),
     }];
     for k in super::keys(cx) {
         let ty = k.ssh.as_ref().map(|x| x.key_type.as_str()).unwrap_or("");

@@ -113,7 +113,7 @@ protected custom field are.
   kind). `provider` is lower case letters, digits and hyphens (`google`,
   `apple`, `microsoft`, `github`, …; a name Safe doesn't know becomes its
   own id), `name` is what a person reads. The account is the login's
-  `username`. No secret, and Safe signs in nowhere with it: ewe Web offers
+  `username`. No secret, and Safe signs in nowhere with it: Web offers
   it on the site and presses the site's own button.
 - `passkey`: the item's passkey, `{"rp_id", "username"}` (the site's
   `user.name`), or `null`. Never the key, the credential id or the user

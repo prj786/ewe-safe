@@ -81,13 +81,13 @@ fn label(cx: &Cx) -> &'static str {
     if login_on(cx) {
         "Your login password"
     } else {
-        "Your ewe Safe master password"
+        "Your Safe master password"
     }
 }
 
 const WRONG: &str = "Wrong password. Check Caps Lock and try again.";
 const WHY: &str =
-    "ewe Safe asks again before it fills a card. Nothing is saved; this only checks it’s you.";
+    "Safe asks again before it fills a card. Nothing is saved; this only checks it’s you.";
 
 /// Focus `target` if it is on screen, and touch nothing otherwise: iced's
 /// focus operation unfocuses every other control, so a focus for a field

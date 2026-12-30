@@ -138,9 +138,9 @@ pub fn lock_line(cx: &Cx) -> String {
         when.push(format!("after {t} without use"));
     }
     if when.is_empty() {
-        return "ewe Safe stays open until this computer turns off, or until you lock it.".into();
+        return "Safe stays open until this computer turns off, or until you lock it.".into();
     }
-    format!("ewe Safe locks {}.", when.join(", "))
+    format!("Safe locks {}.", when.join(", "))
 }
 
 /// A number as JavaScript prints it (`90 / 60` is `1.5`, `60 / 60` is `1`).
@@ -337,7 +337,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     let busy = cx.busy == "unlock";
     let w = where_line(cx);
     let mut head = column![
-        kit::ty(Type::H2, "ewe Safe is locked")
+        kit::ty(Type::H2, "Safe is locked")
             .class(TextClass::Primary)
             .align_x(Alignment::Center)
     ]
@@ -375,7 +375,7 @@ pub fn view<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     if let Some(u) = cx.upgrade_from() {
         parts.push(
             xs(format!(
-                "This file is {u}. ewe Safe saves it as KDBX 4.1 and keeps a copy of the original in its backups."
+                "This file is {u}. Safe saves it as KDBX 4.1 and keeps a copy of the original in its backups."
             ))
             .class(TextClass::Muted)
             .align_x(Alignment::Center)
@@ -484,12 +484,12 @@ pub fn compact<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
             if up {
                 "There’s no safe on this computer yet".into()
             } else {
-                "ewe Safe isn’t running".into()
+                "Safe isn’t running".into()
             },
             if up {
-                "Open ewe Safe to create one or open one.".into()
+                "Open Safe to create one or open one.".into()
             } else {
-                "Its background service doesn’t answer. Open ewe Safe to try again.".into()
+                "Its background service doesn’t answer. Open Safe to try again.".into()
             },
             vec![row![close].into()],
         );
@@ -505,7 +505,7 @@ pub fn compact<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
         let kind = cx.offer().get("place").and_then(Value::as_str).unwrap_or("");
         format!("Open your safe from {}", format::place_name(kind))
     } else {
-        "Unlock ewe Safe".to_string()
+        "Unlock Safe".to_string()
     };
     let line = if cx.key_changed {
         "Type the new one. Changes on this computer are kept.".to_string()
@@ -527,7 +527,7 @@ pub fn compact<'a>(st: &'a State, cx: &'a Cx) -> Element<'a, Message> {
         rest.push(kit::error_line(st.error.clone()));
     } else {
         rest.push(
-            xs("Esc closes this. The Super+P picker opens again once ewe Safe is unlocked.")
+            xs("Esc closes this. The Super+P picker opens again once Safe is unlocked.")
                 .class(TextClass::Muted)
                 .into(),
         );
@@ -573,7 +573,7 @@ mod tests {
         let cx = cx_with(json!({"ok": true}), json!({}));
         assert_eq!(
             lock_line(&cx),
-            "ewe Safe stays open until this computer turns off, or until you lock it."
+            "Safe stays open until this computer turns off, or until you lock it."
         );
         let cx = cx_with(
             json!({"ok": true}),
@@ -581,7 +581,7 @@ mod tests {
         );
         assert_eq!(
             lock_line(&cx),
-            "ewe Safe locks when the screen locks, before sleep, after 1.5 h without use."
+            "Safe locks when the screen locks, before sleep, after 1.5 h without use."
         );
     }
 

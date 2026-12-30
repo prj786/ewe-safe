@@ -112,7 +112,7 @@ pub fn paper<'a>(f: Facts) -> Element<'a, Message> {
     let head = row![
         kit::tile("vault", s.icon_3xl),
         column![
-            kit::ty(Type::H3, "ewe Safe — Emergency Kit").class(paper_ink(ink)),
+            kit::ty(Type::H3, "Safe — Emergency Kit").class(paper_ink(ink)),
             xs(made).class(paper_ink(secondary))
         ]
         .spacing(s.space_xs)
@@ -251,7 +251,7 @@ fn send(f: &Facts) -> Result<(), String> {
         "Print",
         &(
             "",
-            "ewe Safe — Emergency Kit",
+            "Safe — Emergency Kit",
             zbus::zvariant::Fd::from(file.as_fd()),
             opts,
         ),
@@ -307,7 +307,7 @@ pub fn pdf(f: &Facts) -> Vec<u8> {
     let line = |c: &mut String, grey: f32, width: f32, x1: f32, x2: f32, y: f32| {
         c.push_str(&format!("{grey:.2} G {width} w {x1:.1} {y:.1} m {x2:.1} {y:.1} l S\n"));
     };
-    text(&mut c, "F2", 18.0, 0.0, left, y, "ewe Safe — Emergency Kit");
+    text(&mut c, "F2", 18.0, 0.0, left, y, "Safe — Emergency Kit");
     y -= 20.0;
     let made = if f.who.is_empty() {
         format!("Made {}", f.made)

@@ -1,4 +1,4 @@
-//! SshKeyNew.svelte: make a new SSH key in ewe Safe (Ed25519, ECDSA P-256,
+//! SshKeyNew.svelte: make a new SSH key in Safe (Ed25519, ECDSA P-256,
 //! RSA 3072), or add a private key file. In the item column (a new SSH key,
 //! or SSH keys with nothing chosen) and as a sheet on the SSH page.
 //!
@@ -254,7 +254,7 @@ pub fn form<'a>(k: &'a State, _cx: &'a Cx, sheet: bool) -> Element<'a, Message> 
                 kit::letter_tile_lg(None, "terminal"),
                 column![
                     kit::ty(Type::H3, "Add an SSH key").class(TextClass::Primary),
-                    kit::sm("The private key stays in ewe Safe. ssh and git ask ewe Safe for it.")
+                    kit::sm("The private key stays in Safe. ssh and git ask Safe for it.")
                         .class(TextClass::Secondary)
                 ]
                 .width(Length::Fill)
@@ -294,7 +294,7 @@ pub fn form<'a>(k: &'a State, _cx: &'a Cx, sheet: bool) -> Element<'a, Message> 
                     .spacing(s.space_s)
                     .align_y(Alignment::Center),
                 kit::caption(
-                    "OpenSSH or PEM (PKCS#8). The file stays where it is: delete it once the key is in ewe Safe, if you like."
+                    "OpenSSH or PEM (PKCS#8). The file stays where it is: delete it once the key is in Safe, if you like."
                 )
             ]
             .spacing(s.space_xs),
@@ -303,7 +303,7 @@ pub fn form<'a>(k: &'a State, _cx: &'a Cx, sheet: bool) -> Element<'a, Message> 
             fields = fields.push(
                 text_field("", k.passphrase.expose())
                     .label("Passphrase")
-                    .helper("ewe Safe keeps it with the key, so ssh never asks.")
+                    .helper("Safe keeps it with the key, so ssh never asks.")
                     .secure(!k.show_pass)
                     .mono(true)
                     .on_input(|p| m(Msg::Pass(Secret::new(p))))

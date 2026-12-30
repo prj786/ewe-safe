@@ -1,5 +1,5 @@
-//! SshTakeover.svelte: Move SSH to ewe Safe (GATE.md S23, `ssh-takeover`).
-//! A dry run first — the key files ewe Safe brings in, a field for each one
+//! SshTakeover.svelte: Move SSH to Safe (GATE.md S23, `ssh-takeover`).
+//! A dry run first — the key files Safe brings in, a field for each one
 //! with a passphrase, the ewe hosts that stop naming another agent, the keys
 //! only that agent has (Import from 1Password) — then Move, then what
 //! happened. Files are never changed.
@@ -113,7 +113,7 @@ fn strs(v: &Value, k: &str) -> Vec<String> {
         .collect()
 }
 
-/// Nothing to move: ssh asks ewe Safe already and the dry run found nothing.
+/// Nothing to move: ssh asks Safe already and the dry run found nothing.
 pub fn nothing(plan: &Value, gate_on: bool) -> bool {
     gate_on
         && arr(plan, "imported").is_empty()
@@ -151,7 +151,7 @@ pub fn update(t: &mut State, cx: &mut Cx, msg: Msg) -> (Task<Message>, bool) {
             if !r.ok() {
                 t.error = r
                     .message()
-                    .unwrap_or("ewe Safe couldn’t check your SSH setup.")
+                    .unwrap_or("Safe couldn’t check your SSH setup.")
                     .to_string();
                 return none;
             }
@@ -218,7 +218,7 @@ pub fn update(t: &mut State, cx: &mut Cx, msg: Msg) -> (Task<Message>, bool) {
             }
             cx.take(&r);
             if !r.ok() {
-                t.error = r.message().unwrap_or("ewe Safe couldn’t move SSH.").to_string();
+                t.error = r.message().unwrap_or("Safe couldn’t move SSH.").to_string();
                 t.phase = Phase::Plan;
                 return none;
             }
@@ -263,7 +263,7 @@ fn missing<'a>(keys: &[Value], agent: &str) -> Element<'a, Message> {
         })
         .collect();
     let desc = format!(
-        "{}. ewe Safe can’t take a key out of {agent}. Import {} first, then move again.",
+        "{}. Safe can’t take a key out of {agent}. Import {} first, then move again.",
         and_list(&names),
         if n == 1 { "it" } else { "them" }
     );
@@ -295,15 +295,15 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     let none = plan.is_some_and(|p| nothing(p, on));
     match (t.phase, &t.done) {
         (Phase::Check, _) => {
-            body.push(look::result(None, "", "ewe Safe is looking at your SSH setup…"));
+            body.push(look::result(None, "", "Safe is looking at your SSH setup…"));
         }
         (Phase::Done, Some(done)) => {
             body.push(kit::alert(
                 Tone::Success,
                 "circle-check",
-                "ssh asks ewe Safe now",
+                "ssh asks Safe now",
                 vec![kit::alert_desc(
-                    "Every ssh and git on this computer asks ewe Safe for keys.",
+                    "Every ssh and git on this computer asks Safe for keys.",
                 )],
                 Vec::new(),
             ));
@@ -317,7 +317,7 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                 lines.push((
                     "circle-check",
                     format!(
-                        "ewe Safe has {}: {}.",
+                        "Safe has {}: {}.",
                         count(imported.len(), "new key", "new keys"),
                         and_list(&titles)
                     ),
@@ -328,7 +328,7 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                 lines.push((
                     "circle-check",
                     format!(
-                        "{} {} ewe Safe now, on all your computers.",
+                        "{} {} Safe now, on all your computers.",
                         and_list(&fixed),
                         if fixed.len() == 1 { "asks" } else { "ask" }
                     ),
@@ -371,7 +371,7 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                     column![
                         kit::label("Key files you can delete"),
                         kit::caption(
-                            "These keys are in ewe Safe now, and ewe Safe signs for them. The files are still in ~/.ssh. Delete them when you are ready."
+                            "These keys are in Safe now, and Safe signs for them. The files are still in ~/.ssh. Delete them when you are ready."
                         ),
                         ewe::iced::widget::Row::with_children(chips)
                             .spacing(s.space_xs)
@@ -397,18 +397,18 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                     body.push(look::gate_line(
                         "shield-check",
                         Some(Tone::Success),
-                        "Nothing to move. ewe Safe already answers ssh here.",
+                        "Nothing to move. Safe already answers ssh here.",
                     ));
                 } else {
                     body.push(kit::secondary(
-                        "ewe Safe checked your SSH setup. Nothing changes until you press Move. ewe Safe never deletes or changes your key files.",
+                        "Safe checked your SSH setup. Nothing changes until you press Move. Safe never deletes or changes your key files.",
                     ));
                     let agent = agent_of(plan, cx);
                     let mut lines: Vec<(&str, String)> = Vec::new();
                     if !on {
                         lines.push((
                             "shield-check",
-                            "Every ssh on this computer asks ewe Safe first.".into(),
+                            "Every ssh on this computer asks Safe first.".into(),
                         ));
                     }
                     let imported = arr(plan, "imported");
@@ -420,7 +420,7 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                         lines.push((
                             "key-round",
                             format!(
-                                "ewe Safe brings in {}: {}.",
+                                "Safe brings in {}: {}.",
                                 count(imported.len(), "key file", "key files"),
                                 and_list(&files)
                             ),
@@ -445,7 +445,7 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                             .collect();
                         lines.push((
                             "circle-check",
-                            format!("Already in ewe Safe: {}.", and_list(&files)),
+                            format!("Already in Safe: {}.", and_list(&files)),
                         ));
                     }
                     for x in arr(plan, "skipped") {
@@ -466,7 +466,7 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                     let mut col = Column::new().spacing(s.space_s).width(Length::Fill);
                     col = col.push(kit::label("Key files with a passphrase"));
                     col = col.push(kit::caption(
-                        "Type the passphrase to bring the key in. ewe Safe keeps it with the key, so ssh never asks again. Leave it empty to skip the file.",
+                        "Type the passphrase to bring the key in. Safe keeps it with the key, so ssh never asks again. Leave it empty to skip the file.",
                     ));
                     for (n, f) in needs.iter().enumerate() {
                         let shown = t.show.contains(f);
@@ -515,7 +515,7 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
                     .collect();
                 if !own.is_empty() {
                     body.push(kit::caption(format!(
-                        "Your own lines in ~/.ssh/config name another agent for {}. ewe Safe never changes your lines, and answers for them anyway.",
+                        "Your own lines in ~/.ssh/config name another agent for {}. Safe never changes your lines, and answers for them anyway.",
                         and_list(&own)
                     )));
                 }
@@ -553,7 +553,7 @@ pub fn view<'a>(t: &'a State, cx: &'a Cx) -> Element<'a, Message> {
     }
     layer::sheet(
         "arrow-right",
-        "Move SSH to ewe Safe".into(),
+        "Move SSH to Safe".into(),
         body,
         foot,
         m(Msg::Close),

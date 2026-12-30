@@ -242,7 +242,7 @@ fn card_fields<'a>(st: &'a State, cols: &mut Vec<Element<'a, Message>>) {
     if !warning.is_empty() {
         c = c.push(kit::helper_line(
             "triangle-alert",
-            format!("{warning} ewe Safe saves it anyway."),
+            format!("{warning} Safe saves it anyway."),
             Tone::Warning,
         ));
     }

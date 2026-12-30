@@ -532,7 +532,7 @@ const MAX_KEY_FILE: u64 = 1024 * 1024;
 /// A private key file's text, as a secret; one bigger than a key is not read.
 fn read_key(file: &str) -> Result<Secret, String> {
     use std::io::Read;
-    let cant = |e: std::io::Error| format!("ewe Safe can’t read {file}: {e}.");
+    let cant = |e: std::io::Error| format!("Safe can’t read {file}: {e}.");
     let f = std::fs::File::open(file).map_err(cant)?;
     let size = f.metadata().map_err(cant)?.len();
     if size > MAX_KEY_FILE {
@@ -628,7 +628,7 @@ impl Api {
             Err(_) => json!({
                 "ok": false,
                 "error": "internal",
-                "message": "The call to ewe Safe’s service failed."
+                "message": "The call to Safe’s service failed."
             }),
         }
     }
@@ -819,7 +819,7 @@ impl Api {
             Ok(item) => Ok(Shown { item, notes }),
             Err(_) => Err(Reply::fail(
                 "internal",
-                "ewe Safe’s service sent an item the window can’t read.",
+                "Safe’s service sent an item the window can’t read.",
             )),
         }
     }
@@ -838,7 +838,7 @@ impl Api {
                 value,
                 expires_in: r.get("expires_in").as_u64(),
             }),
-            _ if r.ok() => Err(Reply::fail("internal", "ewe Safe’s service sent no value.")),
+            _ if r.ok() => Err(Reply::fail("internal", "Safe’s service sent no value.")),
             _ => Err(r),
         }
     }
@@ -908,10 +908,7 @@ impl Api {
                 value,
                 bits: r.get("bits").as_u64().unwrap_or(0),
             }),
-            _ if r.ok() => Err(Reply::fail(
-                "internal",
-                "ewe Safe’s service sent no password.",
-            )),
+            _ if r.ok() => Err(Reply::fail("internal", "Safe’s service sent no password.")),
             _ => Err(r),
         }
     }

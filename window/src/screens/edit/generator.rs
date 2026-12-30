@@ -1,6 +1,6 @@
 //! Generator.svelte: the password generator, a panel right under the
 //! password field (it pushes the form down, never covers it): characters or
-//! words, a preview from the daemon's `generate` (ewe Safe's own generator,
+//! words, a preview from the daemon's `generate` (Safe's own generator,
 //! never the window's), the dice for another one, "Use this password" to
 //! fill the field. Esc closes it, not the editor ([`super::widgets::EscWithin`]).
 //!

@@ -469,7 +469,7 @@ fn the_page_reads_the_agent_the_hosts_the_places_and_your_computers() {
     let w = safe_window::Window(a);
     let core = ewe::test::core_sized::<safe_window::Window>(ewe::iced::Size::new(1040.0, 680.0));
     let mut ui = ewe::test::app(&w, &core);
-    assert!(ui.has_text("Make ewe Safe your SSH agent"));
+    assert!(ui.has_text("Make Safe your SSH agent"));
     assert!(ui.has_text("Turn on"));
 }
 
@@ -497,10 +497,7 @@ fn turn_on_sends_the_choice_once_while_it_runs() {
     run.settle(&mut a, STEP);
     assert_eq!(tap.of("ssh-enable"), [json!({"confirm": "first-use"})]);
     assert!(tap.names().contains(&"ssh-status".to_string()));
-    assert_eq!(
-        a.cx.said.as_deref(),
-        Some("ewe Safe is your SSH agent now.")
-    );
+    assert_eq!(a.cx.said.as_deref(), Some("Safe is your SSH agent now."));
     assert_eq!(a.cx.ssh.status["enabled"], true);
     // the same choice again asks nothing; another one does
     tap.take();
@@ -525,7 +522,7 @@ fn turning_the_agent_off_asks_in_a_dialog_first() {
     run.send(&mut a, s(S::TurnOff));
     run.settle(&mut a, STEP);
     assert_eq!(tap.of("ssh-disable"), [json!({})]);
-    assert_eq!(a.cx.said.as_deref(), Some("ewe Safe’s SSH agent is off."));
+    assert_eq!(a.cx.said.as_deref(), Some("Safe’s SSH agent is off."));
 }
 
 #[test]
@@ -866,7 +863,7 @@ fn a_file_bigger_than_a_key_is_not_read_and_your_own_keys_never_in_a_demo() {
     );
 }
 
-// ── Move SSH to ewe Safe ────────────────────────────────────────────────
+// ── Move SSH to Safe ────────────────────────────────────────────────
 
 fn gate_tap(scene: &str) -> std::sync::Arc<Tap> {
     let mut demo = safe_window::demo::Demo::for_scene("main", true);
@@ -1411,7 +1408,7 @@ fn ssh_keys_against_a_real_sandboxed_daemon() {
                 .as_array()
                 .is_some_and(|v| v.iter().any(|s| s["service"] == "github"))
         );
-        // the dry run of Move SSH to ewe Safe, in the sandbox's own ~/.ssh
+        // the dry run of Move SSH to Safe, in the sandbox's own ~/.ssh
         let dry = rt.block_on(api.ssh_takeover(true, Vec::new()));
         assert!(dry.ok(), "{dry:?}");
         assert_eq!(dry.get("dry_run"), &json!(true));

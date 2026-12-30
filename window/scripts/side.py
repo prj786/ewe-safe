@@ -19,7 +19,7 @@ scene's width is also in its name (<scene>-w640-dark.png). Scenes with a
 reference and no new shot are listed at the end — that list is what is left
 to port.
 
-ewe Settings' side.py (ewe-settings, tag tauri-final), unchanged but for the
+Settings' side.py (ewe-settings, tag tauri-final), unchanged but for the
 names.
 """
 import os

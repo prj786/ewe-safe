@@ -3,7 +3,7 @@
 # has, and — for a compact prompt — how soon typing lands in its password
 # field. Works for any build that takes Safe's flags (the Tauri app,
 # /usr/bin/ewe-safe-app, or the libewe one): it only looks at the screen and
-# at /proc. ewe Settings' scripts/measure.sh (ewe-settings, tag tauri-final),
+# at /proc. Settings' scripts/measure.sh (ewe-settings, tag tauri-final),
 # with Safe's back end fenced off and a stand-in daemon.
 #
 #   window/scripts/measure.sh <binary> <xdg-config-dir> [app args…]
